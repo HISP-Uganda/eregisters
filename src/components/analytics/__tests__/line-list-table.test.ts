@@ -114,7 +114,7 @@ describe("line list column filters", () => {
             [row(null), row("A", "Alpha")],
             new Map([["choices", [{ id: "optionA", code: "A", name: "Alpha", optionSet: "choices", sortOrder: 1 }]]]),
         )[0] as ColumnType<AnalyticsRow>;
-        expect(column.filters).toContainEqual({ text: "Empty", value: "__lineListEmpty__" });
+        expect(column.filters).toContainEqual({ text: "Blank", value: "__lineListEmpty__" });
         expect(column.onFilter?.("__lineListEmpty__", row(null))).toBe(true);
         expect(column.onFilter?.("optionA", row("A", "Alpha"))).toBe(true);
     });

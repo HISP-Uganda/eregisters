@@ -431,7 +431,7 @@ function buildColumnFilter(
         const options = optionSets.get(column.optionSetId) ?? [];
         const sorted = [...options].sort((a, b) => a.sortOrder - b.sortOrder);
         return {
-            filters: [{ text: "Empty", value: EMPTY_FILTER_VALUE }, ...sorted.map((option) => ({
+            filters: [{ text: "Blank", value: EMPTY_FILTER_VALUE }, ...sorted.map((option) => ({
                 text: option.name,
                 value: option.id,
             }))],
@@ -466,7 +466,7 @@ function buildColumnFilter(
     ].sort((a, b) => a.localeCompare(b));
 
     return {
-        filters: [{ text: "Empty", value: EMPTY_FILTER_VALUE },
+        filters: [{ text: "Blank", value: EMPTY_FILTER_VALUE },
             ...distinctValues.map((value) => ({ text: value, value }))],
         filterMultiple: true,
         filterSearch: true,
@@ -475,7 +475,7 @@ function buildColumnFilter(
 }
 
 /**
- * A filter dropdown's shared foot: "Empty" (kept alongside the dropdown's
+ * A filter dropdown's shared foot: "Blank" (kept alongside the dropdown's
  * own criterion key), Apply and Reset.
  */
 function FilterDropdownFooter({
@@ -488,7 +488,7 @@ function FilterDropdownFooter({
     return <>
         <Checkbox checked={keys.includes(EMPTY_FILTER_VALUE)} onChange={(event) => {
             setSelectedKeys([...(criterion ? [criterion] : []), ...(event.target.checked ? [EMPTY_FILTER_VALUE] : [])]);
-        }}>Empty</Checkbox>
+        }}>Blank</Checkbox>
         <Space>
             <Button size="small" type="primary" disabled={applyDisabled} onClick={() => confirm({ closeDropdown: true })}>Apply</Button>
             <Button size="small" onClick={() => clearFilters?.({ confirm: true, closeDropdown: true })}>Reset</Button>
