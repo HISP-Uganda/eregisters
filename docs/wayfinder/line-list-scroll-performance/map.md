@@ -50,10 +50,11 @@ count, Pivot and Export.
 - [Which scroll mechanism should the line list use?](tickets/003-choose-scroll-mechanism.md): Keep our own window but scroll `.ant-table-body` natively with spacer rows, re-window in ~5-row chunks, lighten the Actions buttons, and memoize columns; antd virtual + package patch rejected; destination amended to 60 fps at 1× / ≥ 30 fps with no long tasks at 4×.
 - [Build the natively scrolled, chunked line list window](tickets/004-build-native-scroll-window.md): Built. At 200k rows, 1× runs at 59 fps (p95 16.7 ms, 7.3 ms JS per step, no blank frames); 4× went from 17 fps with 151 long tasks to 30–36 fps with no long tasks, but frame p95 is still 83–100 ms because rc-table re-renders every retained row on each re-window; filter-apply is 166–179 ms.
 - [Should the line list render its own body rows to close the 4× gap?](tickets/006-own-body-rows.md): No. Keep rc-table's body; at 4×, gate on ≥ 30 fps with no long tasks and no blank rows (p95 is only reported), and a drag max frame ≤ 150 ms; add a user-run real-device check, and reopen custom rows only if that still feels sluggish.
+- [Does the new line list meet the scroll acceptance numbers?](tickets/005-verify-smooth-scrolling.md): Yes. Every automated gate passes at 500/50k/200k rows, including filter-apply in 178–182 ms, and the user judged it smooth enough on a real device, so the destination is reached.
 
 ## Not yet specified
 
-- Any further work that verification turns up.
+- Nothing. The destination is reached (2026-11-20).
 
 ## Out of scope
 

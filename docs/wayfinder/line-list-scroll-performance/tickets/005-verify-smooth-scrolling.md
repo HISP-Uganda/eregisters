@@ -1,7 +1,7 @@
 ---
 title: Does the new line list meet the scroll acceptance numbers?
 type: wayfinder:task
-status: in-progress
+status: closed
 assignee: claude
 blocked_by: [004, 006]
 ---
@@ -100,3 +100,12 @@ See "Build the natively scrolled, chunked line list window".
 - TypeScript is clean and the analytics tests pass.
 
 **Outstanding**: the user-run real-device check below.
+
+## Resolution
+
+Closed 2026-11-20. The user ran the real-device check and judged the line
+list **smooth enough**. That covers the checklist above plus sorting, which
+was added after the automated run ("Line list: sort by any column"). All
+automated gates passed on 2026-10-27 (see above). Since the verdict is not
+"still sluggish", rendering our own body rows stays shelved, and no fresh
+ticket opens.

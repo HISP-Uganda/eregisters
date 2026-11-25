@@ -1,7 +1,8 @@
 import { and, eq, not, useLiveSuspenseQuery } from "@tanstack/react-db";
 import { Badge, Flex, Tabs, Typography } from "antd";
-import React, { Key, useState } from "react";
+import React, { Key, useEffect, useRef, useState } from "react";
 import { FlattenedEvent, FlattenedTrackedEntity } from "@/schemas";
+import { childParts } from "@/utils/newborn-save-block";
 import { createEmptyEvent } from "@/utils/record-factories";
 import Relation from "./relation";
 import { SyncStatusComp } from "./sync-status-comp";
@@ -42,19 +43,6 @@ const RELATIONSHIP_TABS_CSS = `
     color: #4c1d95 !important;
 }
 `;
-
-const getChildParts = (
-    to: FlattenedTrackedEntity["attributes"],
-): { name: string; dob: string } => {
-    const firstName = to["KSq9EyZ8ZFi"];
-    const surname = to["TWPNbc9O2nK"];
-    const dob = to["Y3DE5CZWySr"];
-    const name = `${firstName || "Unknown"} ${surname || ""}`.trim();
-    return {
-        name: name.length > 0 ? name : "Unknown",
-        dob: dob ? String(dob) : "No DOB",
-    };
-};
 
 export default function RelationshipEvent({
     section,
@@ -100,39 +88,71 @@ export default function RelationshipEvent({
             .findOne(),
     );
 
+    const occurredAt = mainEvent.dataValues?.occurredAt;
+    const hasEvent = (child: FlattenedTrackedEntity) =>
+        events.some((event) => event.trackedEntity === child.trackedEntity);
+    // A child tab can be opened if it already has an event, or if the main
+    // event has a date so one can be created for it.
+    const isSelectable = (child: FlattenedTrackedEntity) =>
+        Boolean(occurredAt) || hasEvent(child);
+
+    // Children whose event is being created, so a re-render (or StrictMode's
+    // double effect) doesn't insert a second event for the same child.
+    const pendingRef = useRef<Set<string>>(new Set());
+
+    const activate = async (key: string) => {
+        const currentChild = children.find(
+            ({ trackedEntity }) => trackedEntity === key,
+        );
+
+        if (currentChild && !hasEvent(currentChild) && enrollment) {
+            if (!occurredAt) return;
+            if (pendingRef.current.has(key)) return;
+            pendingRef.current.add(key);
+            try {
+                const newEvent = createEmptyEvent({
+                    trackedEntity: currentChild.trackedEntity,
+                    program: enrollment.program,
+                    orgUnit: enrollment.orgUnit,
+                    enrollment: enrollment.enrollment,
+                    programStage: "K2nxbE9ubSs",
+                    occurredAt,
+                    dataValues: {
+                        occurredAt,
+
+                        UuxHHVp5CnF:
+                            section === "Maternity" ? "Newborn" : "Postnatal",
+                        mrKZWf2WMIC: "Child Health Services",
+                    },
+                    parentEvent: mainEvent.event,
+                });
+                const tx = eventsCollection.insert(newEvent);
+                await tx.isPersisted.promise;
+            } finally {
+                pendingRef.current.delete(key);
+            }
+        }
+        setActiveKey(key);
+    };
+
+    // Default to the first openable child tab whenever no valid tab is open
+    // (first render, after children are added, or the open child is removed).
+    const activeIsValid = children.some(
+        (child) => child.trackedEntity === activeKey && isSelectable(child),
+    );
+    const defaultKey = children.find(isSelectable)?.trackedEntity ?? "";
+    useEffect(() => {
+        if (activeIsValid || defaultKey === activeKey) return;
+        void activate(defaultKey);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeIsValid, defaultKey, activeKey]);
+
     if (children.length === 0) {
         return null;
     }
 
-    const onChange = async (activeKey: Key) => {
-        const current = events.find((x) => x.trackedEntity === activeKey);
-        const currentChild = children.find(
-            ({ trackedEntity }) => trackedEntity === activeKey,
-        );
-
-        if (current === undefined && currentChild && enrollment) {
-            const occurredAt = mainEvent.dataValues?.occurredAt;
-            if (!occurredAt) return;
-            const newEvent = createEmptyEvent({
-                trackedEntity: currentChild.trackedEntity,
-                program: enrollment.program,
-                orgUnit: enrollment.orgUnit,
-                enrollment: enrollment.enrollment,
-                programStage: "K2nxbE9ubSs",
-                occurredAt,
-                dataValues: {
-                    occurredAt,
-
-                    UuxHHVp5CnF:
-                        section === "Maternity" ? "Newborn" : "Postnatal",
-                    mrKZWf2WMIC: "Child Health Services",
-                },
-                parentEvent: mainEvent.event,
-            });
-            const tx = eventsCollection.insert(newEvent);
-            await tx.isPersisted.promise;
-        }
-        setActiveKey(() => String(activeKey));
+    const onChange = async (key: Key) => {
+        await activate(String(key));
     };
     return (
         <Flex vertical gap={8}>
@@ -153,16 +173,14 @@ export default function RelationshipEvent({
                 type="card"
                 hideAdd
                 items={children.map((trackedEntity) => {
-                    const { name, dob } = getChildParts(
+                    const { name, dob } = childParts(
                         trackedEntity.attributes,
                     );
                     const isActive =
                         activeKey === trackedEntity.trackedEntity;
                     return {
                         key: trackedEntity.trackedEntity,
-                        disabled: !mainEvent.dataValues?.occurredAt && !events.some(
-                            (event) => event.trackedEntity === trackedEntity.trackedEntity,
-                        ),
+                        disabled: !isSelectable(trackedEntity),
                         closeIcon: trackedEntity.syncStatus === "draft",
                         label: (
                             <Flex

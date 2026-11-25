@@ -55,12 +55,14 @@ export function useIndexedLineListResult(
     useEffect(() => {
         if (status !== "ready") return;
         let active = true;
+        console.log("[LLDBG] request", JSON.stringify({ rows: rows.length, filteredInfo: JSON.stringify(tableState.filteredInfo), visibleColumnKeys, indexReady }));
         engine.current.request({
             filteredInfo: tableState.filteredInfo,
             sortedColumnKey: tableState.sortedColumnKey,
             sortedOrder: tableState.sortedOrder,
             visibleColumnKeys,
         }).then((result) => {
+            console.log("[LLDBG] result", JSON.stringify({ active, count: result?.count ?? null, rows: rows.length }));
             if (!active || !result) return;
             committed.current = { rows, result };
             setSnapshot((previous) => ({
