@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- THROWAWAY PROTOTYPE: three variants of the medicine-unit admin setting, switched by ?variant=A|B|C. Standalone because the real admin route requires an authenticated DHIS2 session. No writes or persistence. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,">
+<title>Prototype · Medicine dispensing units</title>
+<style>
+  :root { font: 14px/1.45 Arial, sans-serif; color:#243447; background:#f5f7fa }
+  * { box-sizing:border-box } body { margin:0 } button,select,input { font:inherit }
+  button { cursor:pointer; border:1px solid #cbd5e1; border-radius:6px; background:white; color:#243447; padding:8px 12px }
+  button:hover { border-color:#1677ff; color:#1677ff } button.primary { background:#1677ff; border-color:#1677ff; color:white }
+  button.primary:hover { background:#4096ff } button:disabled { opacity:.5; cursor:default }
+  select,input { border:1px solid #cbd5e1; border-radius:6px; background:white; padding:8px; min-width:0 }
+  input[type=checkbox] { width:16px; height:16px; vertical-align:middle }
+  label { display:block; font-size:12px; color:#586b7f; margin-bottom:5px }
+  .app { display:grid; grid-template-columns:210px minmax(0,1fr); min-height:100vh }
+  .sidebar { background:white; border-right:1px solid #e3e8ef; padding:20px 12px }
+  .brand { font-size:17px; font-weight:700; margin:0 8px 26px; color:#1f4788 }
+  .nav { padding:10px 12px; border-radius:6px; color:#516173; margin:3px 0 }
+  .nav.active { background:#e6f4ff; color:#1677ff; font-weight:600 }
+  main { padding:24px 30px 115px; max-width:1500px; width:100%; margin:auto }
+  h1 { margin:0 0 3px; font-size:22px } h2 { margin:0; font-size:17px } h3 { margin:0; font-size:14px }
+  p { margin:0; color:#607285 } .muted { color:#6d7b8a; font-size:12px } .stack { display:grid; gap:16px }
+  .card { background:white; border:1px solid #e5e9ef; border-radius:9px; padding:18px; box-shadow:0 1px 2px #1726380a }
+  .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap }.row.between { justify-content:space-between }
+  .grid4 { display:grid; grid-template-columns:repeat(4,minmax(160px,1fr)); gap:12px }
+  .field select { width:100% } .note { padding:10px 12px; background:#f0f7ff; border-left:3px solid #1677ff; border-radius:4px; color:#46596e }
+  .hero { display:grid; grid-template-columns:1fr 260px; gap:15px; align-items:end; margin-bottom:18px }
+  .tag { display:inline-block; background:#eef5fb; border-radius:4px; color:#40617b; font-size:11px; padding:3px 6px }
+  .vA { display:grid; grid-template-columns:230px minmax(0,1fr); gap:14px }
+  .unit-list { max-height:550px; overflow:auto; padding:8px }.unit-item { display:flex; justify-content:space-between; width:100%; border:0; text-align:left; padding:10px; margin:2px 0 }
+  .unit-item.active { background:#e6f4ff; color:#145db7; font-weight:600 }
+  .catalog { max-height:350px; overflow:auto; border:1px solid #e5e9ef; border-radius:6px; margin-top:12px }
+  .item { display:flex; align-items:center; gap:8px; border-bottom:1px solid #edf0f4; padding:7px 10px }
+  .item:last-child { border-bottom:0 }.item small { margin-left:auto; color:#79899a }
+  .vB table { width:100%; border-collapse:collapse; margin-top:12px } .vB th,.vB td { padding:9px 12px; border-bottom:1px solid #edf0f4; text-align:left }.vB th { background:#f8fafc }
+  .vC .cards { display:grid; grid-template-columns:repeat(3,minmax(190px,1fr)); gap:12px }.vC .unit-card { text-align:left; min-height:100px; width:100%; display:grid; align-content:space-between }
+  .vC .unit-card.active { border:2px solid #1677ff; background:#f0f7ff }.vC .drawer { margin-top:15px }
+  .switcher { position:fixed; z-index:20; left:50%; bottom:20px; transform:translateX(-50%); background:#142437; color:white; border-radius:28px; padding:6px 10px; box-shadow:0 8px 30px #0004; display:flex; align-items:center; gap:14px; white-space:nowrap }
+  .switcher button { background:transparent; color:white; border:0; font-size:18px; padding:3px 10px }.switcher button:hover { background:#31465e }
+  .state { margin-top:18px }.state pre { max-height:160px; overflow:auto; background:#18273a; color:#dce8f5; padding:13px; border-radius:6px; font-size:12px }
+  .saved { color:#18794e; font-weight:600 } .save { align-self:end }
+  @media(max-width:900px){.app{grid-template-columns:1fr}.sidebar{display:none}main{padding:16px 12px 110px}.grid4{grid-template-columns:repeat(2,1fr)}.hero{grid-template-columns:1fr}.vA{grid-template-columns:1fr}.vC .cards{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body><div class="app"><aside class="sidebar"><div class="brand">eRegisters</div><div class="nav">Section Layout</div><div class="nav">App Settings</div><div class="nav">Stage Relations</div><div class="nav active">Medicine Units <span class="tag">prototype</span></div></aside><main id="app"></main></div><div id="switcher" class="switcher"></div>
+<script>
+const labels=['Tablet','Capsule','Bottle','Vial','Ampoule','Sachet','Tube','Patch','Suppository','Injection','Syrup','Suspension','Cream','Ointment','Drops','Spray','Inhaler','Powder','Solution','Gel','Lotion','Pack','Strip','Bag','Kit','Each'];
+const medicines=Array.from({length:2080},(_,i)=>({code:'MED-'+String(i+1).padStart(4,'0'),name:['Amoxicillin','Paracetamol','Ibuprofen','Metformin','Artemether','Ceftriaxone','Salbutamol','Zinc','Doxycycline','Oral Rehydration Salts'][i%10]+' '+[100,250,500,750][Math.floor(i/10)%4]+' mg · '+(Math.floor(i/40)+1)}));
+const state={medicineSet:'Medicines (2,080 options)',unitSet:'Dispensing units (26 options)',source:'Medicine given',target:'Dispensing unit',defaultUnit:'Tablet',assigned:{'MED-0003':'Bottle','MED-0006':'Vial','MED-0008':'Sachet','MED-0011':'Capsule'},unit:'Bottle',search:'',selected:new Set(),variant:new URLSearchParams(location.search).get('variant')||'A',saved:false};
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const unitCount=u=>Object.values(state.assigned).filter(x=>x===u).length;
+const filtered=()=>medicines.filter(m=>(m.name+' '+m.code).toLowerCase().includes(state.search.toLowerCase()));
+const actualUnit=c=>state.assigned[c]||state.defaultUnit||'Manual';
+const selectors=()=>`<div class="card stack"><div><h2>Metadata and default</h2><p>Select the option sets and fields used by the Medicines and Supplies form.</p></div><div class="grid4"><div class="field"><label>Medicine option set</label><select data-field="medicineSet"><option>Medicines (2,080 options)</option><option>Other medicines (sample)</option></select></div><div class="field"><label>Medicine data element</label><select data-field="source"><option>Medicine given</option><option>Medicine prescribed</option></select></div><div class="field"><label>Dispensing unit option set</label><select data-field="unitSet"><option>Dispensing units (26 options)</option><option>Other units (sample)</option></select></div><div class="field"><label>Data element to fill</label><select data-field="target"><option>Dispensing unit</option><option>Unit issued</option></select></div></div><div class="row between"><div><label>Default dispensing unit</label><select data-field="defaultUnit"><option value="">None — choose manually</option>${labels.map(u=>`<option ${state.defaultUnit===u?'selected':''}>${u}</option>`).join('')}</select></div><div class="note">Explicit assignments win. Unassigned medicines use <b>${esc(state.defaultUnit||'manual choice')}</b>.</div></div></div>`;
+const listItems=(items,showUnit=false)=>items.slice(0,80).map(m=>`<div class="item"><input type="checkbox" data-check="${m.code}" ${state.selected.has(m.code)?'checked':''}><span>${esc(m.name)}</span><small>${m.code}${showUnit?' · '+esc(actualUnit(m.code)):''}</small></div>`).join('')||'<p style="padding:15px">No matching medicines</p>';
+const searchBox=()=>`<input id="search" type="search" value="${esc(state.search)}" placeholder="Search 2,080 medicines by name or code" style="width:min(100%,400px)">`;
+const actions=()=>`<div class="row"><button class="primary" id="assign" ${state.selected.size?'':'disabled'}>Assign ${state.selected.size} selected to ${esc(state.unit)}</button><button id="remove" ${state.selected.size?'':'disabled'}>Remove assignments</button><span class="muted">Selected medicines move from any other unit.</span></div>`;
+function variantA(){return `<div class="vA"><div class="card unit-list"><h3>Dispensing units</h3><p>Choose a unit to manage its exceptions.</p>${labels.map(u=>`<button class="unit-item ${state.unit===u?'active':''}" data-unit="${u}"><span>${u}</span><span>${unitCount(u)}</span></button>`).join('')}</div><div class="card stack"><div><h2>${esc(state.unit)} exceptions</h2><p>${unitCount(state.unit)} explicit assignments. Other medicines inherit the default.</p></div><div class="row">${searchBox()}<button id="selectVisible">Select visible</button><button id="clearSelected">Clear selection</button></div>${actions()}<div class="catalog">${listItems(filtered())}</div><span class="muted">Showing first 80 matching medicines; search narrows the list.</span></div></div>`}
+function variantB(){return `<div class="vB card"><div class="row between"><div><h2>Exception register</h2><p>Search the catalog and bulk assign only the medicines that differ from the default.</p></div><span class="tag">${Object.keys(state.assigned).length} exceptions</span></div><div class="row" style="margin-top:15px">${searchBox()}<select data-unit-picker>${labels.map(u=>`<option ${state.unit===u?'selected':''}>${u}</option>`).join('')}</select><button id="selectVisible">Select visible</button><button id="clearSelected">Clear</button></div><div style="margin-top:12px">${actions()}</div><div style="max-height:440px;overflow:auto"><table><thead><tr><th></th><th>Medicine</th><th>Code</th><th>Effective unit</th><th>Source</th></tr></thead><tbody>${filtered().slice(0,80).map(m=>`<tr><td><input type="checkbox" data-check="${m.code}" ${state.selected.has(m.code)?'checked':''}></td><td>${esc(m.name)}</td><td>${m.code}</td><td>${esc(actualUnit(m.code))}</td><td>${state.assigned[m.code]?'Explicit':'Default'}</td></tr>`).join('')}</tbody></table></div><span class="muted">Showing first 80 matching medicines.</span></div>`}
+function variantC(){return `<div class="vC"><div class="card"><div class="row between"><div><h2>Unit workspace</h2><p>Pick a unit card, then add its medicine exceptions in the workspace below.</p></div><span class="tag">Default: ${esc(state.defaultUnit||'None')}</span></div><div class="cards" style="margin-top:15px">${labels.map(u=>`<button class="unit-card ${state.unit===u?'active':''}" data-unit="${u}"><strong>${u}</strong><span>${unitCount(u)} exceptions</span></button>`).join('')}</div></div><div class="card drawer stack"><div><h2>${esc(state.unit)} workspace</h2><p>Filter and assign exceptions here. Removing an assignment restores the default.</p></div><div class="row">${searchBox()}<button id="selectVisible">Select visible</button><button id="clearSelected">Clear</button></div>${actions()}<div class="catalog">${listItems(filtered(),true)}</div><span class="muted">Showing first 80 matching medicines.</span></div></div>`}
+const names={A:'Unit sidebar',B:'Exception register',C:'Unit workspace'};
+function render(focusSearch=false){const a=document.getElementById('app'); a.innerHTML=`<div class="hero"><div><h1>Medicine dispensing units <span class="tag">PROTOTYPE</span></h1><p>Sample catalog: 2,080 medicines and 26 units. Changes stay in this browser tab.</p></div><button class="primary save" id="save">Save sample configuration</button></div><div class="stack">${selectors()}${state.variant==='B'?variantB():state.variant==='C'?variantC():variantA()}</div><div class="state card"><div class="row between"><h3>Current prototype state</h3><span class="${state.saved?'saved':'muted'}">${state.saved?'Sample save acknowledged':'Nothing saved to DHIS2'}</span></div><pre>${esc(JSON.stringify({medicineOptionSet:state.medicineSet,medicineDataElement:state.source,unitOptionSet:state.unitSet,unitDataElement:state.target,defaultUnit:state.defaultUnit||null,exceptions:state.assigned},null,2))}</pre></div>`;
+const sw=document.getElementById('switcher'); sw.innerHTML=`<button id="prev" aria-label="Previous design">←</button><strong>${state.variant} · ${names[state.variant]}</strong><button id="next" aria-label="Next design">→</button>`;
+document.querySelectorAll('[data-field]').forEach(el=>{el.value=state[el.dataset.field];el.onchange=()=>{state[el.dataset.field]=el.value;state.saved=false;render()}});
+document.querySelectorAll('[data-unit],[data-unit-picker]').forEach(el=>el.onchange=el.dataset.unitPicker!==undefined?()=>{state.unit=el.value;render()}:null);
+document.querySelectorAll('[data-unit]').forEach(el=>el.onclick=()=>{state.unit=el.dataset.unit;state.selected.clear();render()});
+document.querySelectorAll('[data-check]').forEach(el=>el.onchange=()=>{el.checked?state.selected.add(el.dataset.check):state.selected.delete(el.dataset.check);render(true)});
+const q=document.getElementById('search'); q.oninput=()=>{state.search=q.value;render(true)};
+document.getElementById('selectVisible').onclick=()=>{filtered().slice(0,80).forEach(m=>state.selected.add(m.code));render()};
+document.getElementById('clearSelected').onclick=()=>{state.selected.clear();render()};
+document.getElementById('assign').onclick=()=>{state.selected.forEach(code=>state.assigned[code]=state.unit);state.selected.clear();state.saved=false;render()};
+document.getElementById('remove').onclick=()=>{state.selected.forEach(code=>delete state.assigned[code]);state.selected.clear();state.saved=false;render()};
+document.getElementById('save').onclick=()=>{state.saved=true;render()};
+document.getElementById('prev').onclick=()=>switchVariant(-1);document.getElementById('next').onclick=()=>switchVariant(1);
+if(focusSearch){const s=document.getElementById('search');s.focus();s.setSelectionRange(s.value.length,s.value.length)} }
+function switchVariant(d){const keys=['A','B','C'];state.variant=keys[(keys.indexOf(state.variant)+d+3)%3];const u=new URL(location.href);u.searchParams.set('variant',state.variant);history.replaceState(null,'',u);render()}
+document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable)return;if(e.key==='ArrowLeft')switchVariant(-1);if(e.key==='ArrowRight')switchVariant(1)});render();
+</script></body></html>

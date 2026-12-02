@@ -6,6 +6,7 @@
     "private": true,
     "packageManager": "pnpm@10.13.1",
     "scripts": {
+        "prototype:medicine-units": "python3 -m http.server 8765 --directory src/routes",
         "build": "d2-app-scripts build",
         "postbuild": "node scripts/patch-sw.js",
         "start": "d2-app-scripts start --proxy https://customization.health.go.ug/eregistry",
