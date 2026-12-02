@@ -223,32 +223,20 @@ export const METADATA_RESOURCES: Partial<Record<Resource, ResourceDefinition>> =
             options: {
                 resource: "options",
                 params: {
-                    fields: "id,name,code,sortOrder,optionSet[id]",
-                    paging: false,
-                },
-            },
-            optionSets: {
-                resource: "optionSets",
-                params: {
-                    fields: "id,name",
+                    fields: "id,name,code,sortOrder,optionSet[id,name]",
                     paging: false,
                 },
             },
         }),
         read: (r: {
-            options: { options: (Option & { optionSet?: { id: string } })[] };
-            optionSets: { optionSets: { id: string; name: string }[] };
+            options: { options: (Option & { optionSet?: { id: string; name?: string } })[] };
         }) => {
             const options = r.options?.options;
-            const optionSets = r.optionSets?.optionSets;
-            if (!Array.isArray(options) || !Array.isArray(optionSets)) throw new Error("Incomplete option metadata");
-            const optionSetNames = new Map(optionSets.map((set) => [set.id, set.name]));
+            if (!Array.isArray(options)) throw new Error("Incomplete option metadata");
             return {
                 optionSets: options.flatMap(({ optionSet, ...option }) => {
                     if (!optionSet) return [];
-                    const optionSetName = optionSetNames.get(optionSet.id);
-                    if (!optionSetName) throw new Error(`Option ${option.id} references missing set ${optionSet.id}`);
-                    return [{ ...option, optionSet: optionSet.id, optionSetName }];
+                    return [{ ...option, optionSet: optionSet.id, optionSetName: optionSet.name || optionSet.id }];
                 }),
             };
         },

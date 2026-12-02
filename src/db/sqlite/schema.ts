@@ -171,6 +171,7 @@ export const UNIFORM_METADATA_TABLES: readonly string[] = [
     "sync_state",
     "ui_config",
     "stage_hierarchy",
+    "medicine_unit_config",
     "hmis_drafts",
     "migration_status",
 ];

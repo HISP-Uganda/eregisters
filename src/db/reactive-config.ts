@@ -61,6 +61,7 @@ function subscribeToOtherTabs(): void {
 const CROSS_TAB_CONFIG_TABLES: ReadonlySet<string> = new Set([
     "ui_config",
     "stage_hierarchy",
+    "medicine_unit_config",
     "sync_state",
 ]);
 

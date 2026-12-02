@@ -17,8 +17,8 @@ function ClientSearchPage() {
         <ClientSearchScreen
             search={search}
             list={list}
-            onOpenClient={(trackedEntity) =>
-                navigate({ to: "/tracked-entity/$trackedEntity", params: { trackedEntity } })
+            onOpenClient={(trackedEntity, event) =>
+                navigate({ to: "/tracked-entity/$trackedEntity", params: { trackedEntity }, search: event ? { event } : {} })
             }
         />
     );

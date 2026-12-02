@@ -1,9 +1,10 @@
 import { FormInstance } from "antd";
 import { ProgramRuleResult } from "@/schemas";
 import { assertEvent } from "xstate";
+import type { MedicineUnitRuntime } from "@/medicine-units/autofill";
 
 export type FormEvent =
-    | { type: "FIELD_CHANGED"; formData: Record<string, any> }
+    | { type: "FIELD_CHANGED"; formData: Record<string, any>; changedFieldId?: string; medicineUnit?: MedicineUnitRuntime }
     | { type: "EXECUTE_RULES" }
     | { type: "RULES_COMPLETE"; result: ProgramRuleResult }
     | { type: "PERSIST_COMPLETE" }

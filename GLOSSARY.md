@@ -25,6 +25,15 @@ The facility's clients with a visit whose Visit Date is today. Counts clients, n
 **Registered Today**:
 The facility's clients registered today.
 
+**Medicine-to-dispensing-unit mapping**:
+An administrator's explicit assignment of a medicine option to at most one dispensing unit option. Medicines without an explicit assignment use the configured default dispensing unit, if any.
+
+**Default dispensing unit**:
+The dispensing unit option used for a medicine without an explicit medicine-to-dispensing-unit mapping. An administrator may leave the default unset.
+
+**Dispensing unit**:
+The option selected in a Medicines and Supplies record to describe the unit in which its medicine is dispensed. A clinician may choose or override it for that record.
+
 **Report verification**:
 Confirming an HMIS report for a period once the period has ended, which submits its values and marks it complete in DHIS2. It can be re-submitted or revoked.
 

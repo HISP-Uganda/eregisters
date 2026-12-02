@@ -30,6 +30,7 @@ describe("newbornAttributes", () => {
             lpAaZa1cKCB: "Village A",
             sOBCVNIm1kX: "Village A",
             enrolledAt: "2026-09-02",
+            N6Y4aCbmHHt: "National",
         });
     });
 

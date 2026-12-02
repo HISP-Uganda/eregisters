@@ -57,6 +57,7 @@ import {
 	patchSyncState,
 	pullMetadataResources,
 	pullStageHierarchyConfig,
+	pullMedicineUnitConfig,
 	pullUiConfig,
 	queryMetadata,
 	replaceMetadataForResync,
@@ -530,6 +531,12 @@ export const syncMachine = setup({
 		>(async ({ input: { metadataStore, engine } }) => {
 			return pullStageHierarchyConfig(metadataStore, engine);
 		}),
+		pullMedicineUnits: fromPromise<
+			void,
+			{ metadataStore: MetadataStore; engine: Engine }
+		>(async ({ input: { metadataStore, engine } }) => {
+			await pullMedicineUnitConfig(metadataStore, engine);
+		}),
 		pullResource: fromPromise<
 			Metadata,
 			Parameters<typeof pullMetadataResources>[0]
@@ -919,18 +926,22 @@ export const syncMachine = setup({
 								// Tell other tabs, which reload metadata
 								// from the store (METADATA_CHANGED_ELSEWHERE).
 								onDone: {
-									target: "#metadataSync.queryingIndexDB",
-									actions: [
-										assign(({ event }) => ({
-											stageHierarchyConfig: event.output,
-										})),
-										"announceMetadataSynced",
-									],
+									target: "pullingMedicineUnits",
+									actions: assign(({ event }) => ({
+										stageHierarchyConfig: event.output,
+									})),
 								},
 								onError: {
-									target: "#metadataSync.queryingIndexDB",
-									actions: "announceMetadataSynced",
+									target: "pullingMedicineUnits",
 								},
+							},
+						},
+						pullingMedicineUnits: {
+							invoke: {
+								src: "pullMedicineUnits",
+								input: ({ context: { metadataStore, engine } }) => ({ metadataStore, engine }),
+								onDone: { target: "#metadataSync.queryingIndexDB", actions: "announceMetadataSynced" },
+								onError: { target: "#metadataSync.queryingIndexDB", actions: "announceMetadataSynced" },
 							},
 						},
 					},
@@ -959,7 +970,7 @@ export const syncMachine = setup({
 				},
 
 				waiting: {
-					invoke: {
+					invoke: [{
 						src: "pullUIConfig",
 						input: ({ context: { metadataStore, engine } }) => ({
 							metadataStore,
@@ -970,7 +981,10 @@ export const syncMachine = setup({
 								uiConfig: event.output,
 							})),
 						},
-					},
+					}, {
+						src: "pullMedicineUnits",
+						input: ({ context: { metadataStore, engine } }) => ({ metadataStore, engine }),
+					}],
 					on: {
 						// Another tab synced metadata: reload it from the
 						// store (no server call).

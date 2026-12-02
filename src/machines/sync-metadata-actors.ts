@@ -10,6 +10,8 @@ import {
     type QueryMetadataInfoResult,
 } from "@/db/metadata-operations";
 import type { MetadataStore } from "@/db/metadata-store";
+import { emptyMedicineUnitConfig, type MedicineUnitConfig } from "@/medicine-units/config";
+import { fromStoredMedicineUnitConfig } from "@/medicine-units/storage";
 import { SYNC_STATE_LOCK_NAME, withLock } from "./sync-locks";
 import { queryWithTimeout, SYNC_TIMEOUTS_MS } from "./network-reachability";
 import { METADATA_RESOURCES } from "./metadata-resources";
@@ -182,6 +184,25 @@ export async function pullStageHierarchyConfig(
             config: emptyStageHierarchyConfig,
         });
         return emptyStageHierarchyConfig;
+    }
+}
+
+export async function pullMedicineUnitConfig(
+    store: MetadataStore,
+    engine: Engine,
+): Promise<MedicineUnitConfig> {
+    try {
+        const result = (await queryWithTimeout(engine, {
+            medicineUnits: { resource: "dataStore/eregisters/medicine-dispensing-units" },
+        }, SYNC_TIMEOUTS_MS.probe)) as { medicineUnits: Parameters<typeof fromStoredMedicineUnitConfig>[0] };
+        const config = fromStoredMedicineUnitConfig(result.medicineUnits);
+        await store.putRow("medicine_unit_config", { id: "main", config });
+        return config;
+    } catch {
+        const existing = await store.getRow<{ id: string; config: MedicineUnitConfig }>("medicine_unit_config", "main");
+        if (existing) return existing.config;
+        await store.putRow("medicine_unit_config", { id: "main", config: emptyMedicineUnitConfig });
+        return emptyMedicineUnitConfig;
     }
 }
 

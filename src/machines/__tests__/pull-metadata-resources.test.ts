@@ -51,7 +51,6 @@ const responses: Record<string, unknown> = {
         { id: "o1", name: "Yes", code: "1", sortOrder: 1, optionSet: { id: "os1", name: "Yes/No" } },
         { id: "o2", name: "No", code: "0", sortOrder: 2, optionSet: { id: "os1", name: "Yes/No" } },
     ] },
-    optionSets: { optionSets: [{ id: "os1", name: "Yes/No" }] },
     optionGroups: {
         optionGroups: [
             { id: "og1", options: [{ id: "o1" }] },
@@ -172,10 +171,10 @@ describe("the metadata pull", () => {
             mode: "incremental",
             lastMetadataPull: "2026-09-01T00:00:00.000",
         });
-        expect(requests.some((request) => "optionSets" in (request as object))).toBe(true);
+        expect(requests.some((request) => "optionSets" in (request as object))).toBe(false);
         const optionsRequest = requests.find((request) => "options" in (request as object)) as any;
         expect(optionsRequest.options.params).toEqual({
-            fields: "id,name,code,sortOrder,optionSet[id]", paging: false,
+            fields: "id,name,code,sortOrder,optionSet[id,name]", paging: false,
         });
         expect(requests.some((request) => "programRuleActions" in (request as object))).toBe(true);
         expect(metadata.optionSets).toContainEqual({
@@ -206,11 +205,38 @@ describe("the metadata pull", () => {
         expect(metadata.optionGroups[0]?.name).toBe("Yes");
     });
 
+    it("keeps medicine options when a non-admin cannot list their option-set name", async () => {
+        const { engine } = recordingEngine();
+        (engine.query as ReturnType<typeof vi.fn>).mockImplementation(async (query: Record<string, unknown>) =>
+            Object.fromEntries(Object.keys(query).map((name) => [name,
+                name === "options" ? { options: [
+                    { id: "o1", name: "Yes", code: "1", sortOrder: 1, optionSet: { id: "os1" } },
+                    { id: "medicine-1", name: "Medicine A", code: "MED-A", sortOrder: 1, optionSet: { id: "medicine-set" } },
+                ] } : responses[name],
+            ])),
+        );
+        const metadata = await pull(engine, { resources: ["optionSets"] });
+        expect(metadata.optionSets).toContainEqual({
+            id: "medicine-1", name: "Medicine A", code: "MED-A", sortOrder: 1,
+            optionSet: "medicine-set", optionSetName: "medicine-set",
+        });
+    });
+
+    it("loads form options without requiring permission to list all option sets", async () => {
+        const { engine, requests } = recordingEngine(["optionSets"]);
+        const metadata = await pull(engine, { resources: ["optionSets"] });
+        expect(metadata.optionSets.map(({ code }) => code)).toEqual(["1", "0"]);
+        expect(requests.some((request) => "optionSets" in (request as object))).toBe(false);
+    });
+
     it("refreshes option-set names even when the option references are unchanged", async () => {
         const { engine } = recordingEngine();
         (engine.query as ReturnType<typeof vi.fn>).mockImplementation(async (query: Record<string, unknown>) =>
             Object.fromEntries(Object.keys(query).map((name) => [name,
-                name === "optionSets" ? { optionSets: [{ id: "os1", name: "Updated set name" }] }
+                name === "options" ? { options: [
+                    { id: "o1", name: "Yes", code: "1", sortOrder: 1, optionSet: { id: "os1", name: "Updated set name" } },
+                    { id: "o2", name: "No", code: "0", sortOrder: 2, optionSet: { id: "os1", name: "Updated set name" } },
+                ] }
                     : responses[name],
             ])),
         );

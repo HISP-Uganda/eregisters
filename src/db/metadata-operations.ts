@@ -75,6 +75,7 @@ const MIGRATED_METADATA_TABLES = [
     "option_groups",
     "ui_config",
     "stage_hierarchy",
+    "medicine_unit_config",
 ] as const;
 
 /**

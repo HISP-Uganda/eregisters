@@ -16,6 +16,7 @@ import { AdminRoute } from "./routes/admin";
 import { AdminSectionLayoutRoute } from "./routes/admin.section-layout";
 import { AdminAppSettingsRoute } from "./routes/admin.app-settings";
 import { AdminStageRelationsRoute } from "./routes/admin.stage-relations";
+import { AdminMedicineUnitsRoute } from "./routes/admin.medicine-units";
 import { DataSetReportRoute } from "./routes/reports.data-set";
 
 const routeTree = RootRoute.addChildren([
@@ -28,6 +29,7 @@ const routeTree = RootRoute.addChildren([
         AdminSectionLayoutRoute,
         AdminAppSettingsRoute,
         AdminStageRelationsRoute,
+        AdminMedicineUnitsRoute,
     ]),
 ]);
 export const router = createRouter({

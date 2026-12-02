@@ -49,16 +49,9 @@ exports[`the metadata pull > adds a lastUpdated filter to the incremental resour
     "timeoutMs": 180000,
   },
   {
-    "optionSets": {
-      "params": {
-        "fields": "id,name",
-        "paging": false,
-      },
-      "resource": "optionSets",
-    },
     "options": {
       "params": {
-        "fields": "id,name,code,sortOrder,optionSet[id]",
+        "fields": "id,name,code,sortOrder,optionSet[id,name]",
         "paging": false,
       },
       "resource": "options",
@@ -193,16 +186,9 @@ exports[`the metadata pull > requests every resource in full 1`] = `
     "timeoutMs": 180000,
   },
   {
-    "optionSets": {
-      "params": {
-        "fields": "id,name",
-        "paging": false,
-      },
-      "resource": "optionSets",
-    },
     "options": {
       "params": {
-        "fields": "id,name,code,sortOrder,optionSet[id]",
+        "fields": "id,name,code,sortOrder,optionSet[id,name]",
         "paging": false,
       },
       "resource": "options",

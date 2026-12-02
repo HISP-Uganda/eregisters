@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
 import type { FlattenedTrackedEntity } from "@/schemas";
-import { byLastVisit, isOnDay, latestVisits, registeredOn, visitedOn } from "@/screens/client-search/client-lists";
+import { byLastVisit, isOnDay, latestVisits, latestVisitsOn, registeredOn, visitedOn } from "@/screens/client-search/client-lists";
 
 const day = "2026-10-28";
 const client = (trackedEntity: string, createdAt: string) => ({ trackedEntity, createdAt }) as FlattenedTrackedEntity;
@@ -29,6 +29,17 @@ describe("client lists", () => {
             { trackedEntity: "elsewhere", occurredAt: "2026-10-28T00:00:00.000" },
         ];
         expect(visitedOn(clients, visits, day).map((c) => c.trackedEntity)).toEqual(["a"]);
+    });
+
+    it("selects each client's most recently entered visit dated today", () => {
+        const visits = [
+            { event: "a-old", trackedEntity: "a", occurredAt: day, createdAt: "2026-10-28T08:00:00" },
+            { event: "a-new", trackedEntity: "a", occurredAt: day, createdAt: "2026-10-28T09:00:00" },
+            { event: "a-other-day", trackedEntity: "a", occurredAt: "2026-10-27", createdAt: "2026-10-28T10:00:00" },
+            { event: "b-server-new", trackedEntity: "b", occurredAt: day, createdAt: "2026-10-28T12:00:00", createdAtClient: "2026-10-28T07:00:00" },
+            { event: "b-device-new", trackedEntity: "b", occurredAt: day, createdAt: "2026-10-28T08:00:00", createdAtClient: "2026-10-28T08:00:00" },
+        ];
+        expect(latestVisitsOn(visits, day)).toEqual(new Map([["a", "a-new"], ["b", "b-device-new"]]));
     });
 
     it("takes when each client's most recently created visit was created", () => {
@@ -60,6 +71,22 @@ describe("client lists", () => {
             { trackedEntity: "new", occurredAt: "2026-10-01" },
         ]);
         expect(byLastVisit(clients, latest).map((c) => c.trackedEntity)).toEqual(["new", "old", "never1", "never2"]);
+    });
+
+    it("orders visited clients by oldest Last Visit first when requested", () => {
+        const clients = ["new", "old", "same1", "same2"].map((id) => client(id, "2025-01-01"));
+        const latest = latestVisits([
+            { trackedEntity: "new", occurredAt: day, createdAt: "2026-10-28T10:00:00.000" },
+            { trackedEntity: "old", occurredAt: day, createdAt: "2026-10-28T08:00:00.000" },
+            { trackedEntity: "same1", occurredAt: day, createdAt: "2026-10-28T09:00:00.000" },
+            { trackedEntity: "same2", occurredAt: day, createdAt: "2026-10-28T09:00:00.000" },
+        ]);
+        expect(byLastVisit(visitedOn(clients, [
+            { trackedEntity: "new", occurredAt: day },
+            { trackedEntity: "old", occurredAt: day },
+            { trackedEntity: "same1", occurredAt: day },
+            { trackedEntity: "same2", occurredAt: day },
+        ], day), latest, "asc").map((c) => c.trackedEntity)).toEqual(["old", "same1", "same2", "new"]);
     });
 
     it("builds Last Visit and the sorted lists quickly for a large facility", () => {

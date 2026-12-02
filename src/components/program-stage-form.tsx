@@ -1,7 +1,10 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 
 import { Card, Form, FormInstance } from "antd";
 import { useUIConfig } from "@/hooks/useUIConfig";
+import { useMedicineUnitConfig } from "@/hooks/useMedicineUnitConfig";
+import { useMetadata } from "@/hooks/useMetadata";
+import { buildMedicineUnitRuntime } from "@/medicine-units/autofill";
 import { EventContext } from "@/machines";
 import { ProgramStage } from "@/schemas";
 import { buildCurrentDataElements } from "@/utils/form-fields";
@@ -19,11 +22,20 @@ export default function ProgramStageForm({
     const ruleResult = EventContext.useSelector((a) => a.context.ruleResult);
     const currentDataElements = buildCurrentDataElements(programStage);
     const uiConfig = useUIConfig();
+    const medicineUnitConfig = useMedicineUnitConfig();
+    const { dataElements, optionSets, optionGroups } = useMetadata();
+    const medicineUnit = useMemo(() =>
+        programStage.id === "DA0Yt3V16AN"
+            ? buildMedicineUnitRuntime(medicineUnitConfig, programStage, dataElements, optionSets, optionGroups)
+            : undefined,
+    [medicineUnitConfig, programStage, dataElements, optionSets, optionGroups]);
 
     const specimenType = Form.useWatch("kTslIUl8qja", form);
     const onFieldChange = (dataElement: string, value: any) => {
         eventActor.send({
             type: "FIELD_CHANGED",
+            changedFieldId: dataElement,
+            medicineUnit,
             formData: {
                 ...form.getFieldsValue(),
                 [dataElement]: value,

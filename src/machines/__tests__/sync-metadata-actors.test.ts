@@ -12,6 +12,7 @@ import {
     getMetadataVersionRecord,
     patchSyncState,
     pullStageHierarchyConfig,
+    pullMedicineUnitConfig,
     pullUiConfig,
 } from "@/machines/sync-metadata-actors";
 
@@ -126,6 +127,30 @@ describe("sync-metadata-actors", () => {
             const result = await pullStageHierarchyConfig(sqliteMetadataStore(driver), engine);
 
             expect(result).toEqual(emptyStageHierarchyConfig);
+        });
+    });
+
+    describe("pullMedicineUnitConfig", () => {
+        it("expands grouped server assignments for the form and offline cache", async () => {
+            const { driver, close: c } = createNodeSqliteDriver();
+            close = c;
+            await createSchema(driver);
+            const store = sqliteMetadataStore(driver);
+            const grouped = { revision: "r2", medicineOptionSetId: "meds", medicinesByUnit: { bottle: ["m1", "m2"], tablet: ["m3"] } };
+            const expected = { revision: "r2", medicineOptionSetId: "meds", assignments: { m1: "bottle", m2: "bottle", m3: "tablet" } };
+            expect(await pullMedicineUnitConfig(store, fakeEngine(vi.fn().mockResolvedValue({ medicineUnits: grouped })))).toEqual(expected);
+            expect((await store.getRow<{ config: unknown }>("medicine_unit_config", "main"))?.config).toEqual(expected);
+        });
+
+        it("stores the shared mapping and keeps it when the next pull is offline", async () => {
+            const { driver, close: c } = createNodeSqliteDriver();
+            close = c;
+            await createSchema(driver);
+            const store = sqliteMetadataStore(driver);
+            const config = { revision: "r1", medicineOptionSetId: "meds", assignments: { m1: "tablet" } };
+            expect(await pullMedicineUnitConfig(store, fakeEngine(vi.fn().mockResolvedValue({ medicineUnits: config })))).toEqual(config);
+            expect(await pullMedicineUnitConfig(store, fakeEngine(vi.fn().mockRejectedValue(new Error("offline"))))).toEqual(config);
+            expect((await store.getRow<{ config: unknown }>("medicine_unit_config", "main"))?.config).toEqual(config);
         });
     });
 

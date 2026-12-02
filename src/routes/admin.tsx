@@ -48,6 +48,12 @@ const ADMIN_ITEMS = [
         icon: <ApartmentOutlined />,
         label: "Stage Relations",
     },
+    {
+        key: "medicine-units",
+        path: "/admin/medicine-units",
+        icon: <SettingOutlined />,
+        label: "Medicine Units",
+    },
 ];
 
 function AdminLayout() {

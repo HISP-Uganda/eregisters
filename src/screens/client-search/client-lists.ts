@@ -62,7 +62,7 @@ export function visitedOn(
 	return clients.filter((client) => visited.has(client.trackedEntity));
 }
 
-type Visit = { trackedEntity: string; occurredAt: string; createdAt?: string; createdAtClient?: string };
+type Visit = { event?: string; trackedEntity: string; occurredAt: string; createdAt?: string; createdAtClient?: string };
 
 /**
  * Each client's Last Visit: when their most recently created visit was
@@ -70,33 +70,42 @@ type Visit = { trackedEntity: string; occurredAt: string; createdAt?: string; cr
  * falls back to its Visit Date). `at` is that time, for sorting.
  */
 export function latestVisits(visits: Visit[]) {
-	const latest = new Map<string, { at: number; date: string }>();
+	const latest = new Map<string, { at: number; date: string; event?: string }>();
 	for (const visit of visits) {
 		const created = visit.createdAtClient || visit.createdAt;
 		const date = created && !Number.isNaN(timeOf(created)) ? created : visit.occurredAt;
 		const at = timeOf(date);
 		if (Number.isNaN(at)) continue;
 		const current = latest.get(visit.trackedEntity);
-		if (!current || at > current.at) latest.set(visit.trackedEntity, { at, date });
+		if (!current || at > current.at) latest.set(visit.trackedEntity, { at, date, event: visit.event });
 	}
 	return latest;
 }
 
+/** The most recently entered visit dated `day` for each client. */
+export function latestVisitsOn(visits: Visit[], day: string) {
+	const test = onDay(day);
+	const latest = latestVisits(visits.filter((visit) => test(visit.occurredAt)));
+	return new Map([...latest].flatMap(([client, visit]) => visit.event ? [[client, visit.event] as const] : []));
+}
+
 export type LastVisits = ReturnType<typeof latestVisits>;
 
-/** Clients by most recent Last Visit first; those never visited last, in their existing order. */
-export function byLastVisit(clients: FlattenedTrackedEntity[], lastVisits: LastVisits) {
-	const at = (client: FlattenedTrackedEntity) => lastVisits.get(client.trackedEntity)?.at ?? -Infinity;
+/** Clients by Last Visit; those without a valid visit time remain last in their existing order. */
+export function byLastVisit(clients: FlattenedTrackedEntity[], lastVisits: LastVisits, order: "asc" | "desc" = "desc") {
+	const at = (client: FlattenedTrackedEntity) => lastVisits.get(client.trackedEntity)?.at ?? (order === "asc" ? Infinity : -Infinity);
 	return [...clients].sort((a, b) => {
-		const diff = at(b) - at(a);
+		const diff = order === "asc" ? at(a) - at(b) : at(b) - at(a);
 		return Number.isNaN(diff) ? 0 : diff;
 	});
 }
 
 export interface ClientLists {
-	/** Each list sorted by most recent Last Visit. */
+	/** Visits Today is oldest Last Visit first; other lists are newest first. */
 	lists: Record<ClientList, FlattenedTrackedEntity[]>;
 	lastVisits: LastVisits;
+	/** Event to open for each client in Visits Today. */
+	todayVisitEvents: Map<string, string>;
 	/** Clients are still loading into memory. */
 	loading: boolean;
 	/** Visits are still loading (they start once clients have). */
@@ -159,6 +168,7 @@ export function useClientListsSource(): ClientLists {
 						),
 					)
 					.select(({ event }) => ({
+						event: event.event,
 						trackedEntity: event.trackedEntity,
 						occurredAt: event.occurredAt,
 						createdAt: event.createdAt,
@@ -173,12 +183,13 @@ export function useClientListsSource(): ClientLists {
 
 	const today = dayjs().format("YYYY-MM-DD");
 	const lastVisits = useMemo(() => latestVisits(visits), [visits]);
+	const todayVisitEvents = useMemo(() => latestVisitsOn(visits, today), [visits, today]);
 	const lists = useMemo(() => {
 		const all = byLastVisit(clients, lastVisits);
 		return {
 			all,
 			registeredToday: registeredOn(all, today),
-			visitsToday: visitedOn(all, visits, today),
+			visitsToday: byLastVisit(visitedOn(all, visits, today), lastVisits, "asc"),
 		};
 	}, [clients, visits, lastVisits, today]);
 	const visitsLoading = loading || (!liveReady && !quickVisits);
@@ -191,7 +202,7 @@ export function useClientListsSource(): ClientLists {
 				? new Set(quickVisits.filter((v) => isOnDay(v.occurredAt, today)).map((v) => v.trackedEntity)).size
 				: undefined,
 	};
-	return { lists, lastVisits, loading, visitsLoading, counts };
+	return { lists, lastVisits, todayVisitEvents, loading, visitsLoading, counts };
 }
 
 export const ClientListsContext = createContext<ClientLists | null>(null);

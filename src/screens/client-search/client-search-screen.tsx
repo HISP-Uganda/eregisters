@@ -26,7 +26,7 @@ export function ClientSearchScreen({
 }: {
     search: ClientSearchTerms;
     list?: ClientList;
-    onOpenClient: (trackedEntity: string) => void;
+    onOpenClient: (trackedEntity: string, event?: string) => void;
 }) {
     const metadata = useMetadata();
     const searched = useClientSearch(list ? undefined : search);
@@ -92,7 +92,10 @@ export function ClientSearchScreen({
                 clients={clients}
                 columns={columns}
                 lastVisits={clientLists.lastVisits}
-                onOpenClient={onOpenClient}
+                onOpenClient={(trackedEntity) => onOpenClient(
+                    trackedEntity,
+                    list === "visitsToday" ? clientLists.todayVisitEvents.get(trackedEntity) : undefined,
+                )}
             />
             <RegisterClientModal registration={registration} />
         </Card>

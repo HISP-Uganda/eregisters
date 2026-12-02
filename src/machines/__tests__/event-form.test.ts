@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { FormInstance } from "antd";
 import type { FlattenedEvent } from "@/schemas";
 import { eventFormMachine } from "../event-form";
+import type { MedicineUnitRuntime } from "@/medicine-units/autofill";
 
 vi.mock("@/db/collections", () => ({ getEventsCollection: vi.fn() }));
 
@@ -62,5 +63,95 @@ describe("event date rules during persistence", () => {
         } finally {
             actor.stop();
         }
+    });
+});
+
+describe("medicine dispensing unit in the event form", () => {
+    const medicineUnit: MedicineUnitRuntime = {
+        sourceId: "medicine", targetId: "unit", defaultUnitCode: "tablet",
+        assignments: { m1: "bottle" }, medicineCodes: new Set(["m1", "m2"]),
+        unitOptions: [{ id: "tablet-id", code: "tablet" }, { id: "bottle-id", code: "bottle" }, { id: "capsule-id", code: "capsule" }],
+        optionGroups: new Map(),
+    };
+
+    function startForm(rules: unknown[] = [], initial: Record<string, unknown> = {}) {
+        const values = { ...initial };
+        const saves: Record<string, unknown>[] = [];
+        const form = {
+            setFieldsValue: (updates: Record<string, unknown>) => Object.assign(values, updates),
+            getFieldsValue: () => ({ ...values }),
+            getFieldValue: (key: string) => values[key],
+        } as unknown as FormInstance;
+        const machine = eventFormMachine.provide({
+            actors: { persist: fromPromise(async ({ input }: { input: { event: FlattenedEvent; formData: Record<string, any> } }) => { saves.push({ ...input.formData }); }) },
+        });
+        const actor = createActor(machine, { input: {
+            event: { event: "e", programStage: "DA0Yt3V16AN", dataValues: initial },
+            program: "p", programStage: "DA0Yt3V16AN", programRules: rules,
+            programRuleVariables: [], enrollment: {}, trackedEntity: { attributes: {} },
+            validDataElements: new Set(["medicine", "unit"]), allEnrollmentEvents: [], form,
+        } as unknown as InputFrom<typeof machine> }).start();
+        const change = async (field: string, value: unknown) => {
+            form.setFieldsValue({ [field]: value });
+            actor.send({ type: "FIELD_CHANGED", changedFieldId: field, medicineUnit, formData: { [field]: value } } as never);
+            await waitFor(actor, (snapshot) => snapshot.matches("editing"));
+        };
+        return { actor, values, saves, change };
+    }
+
+    it("fills from explicit then default, permits an override, and clears on medicine removal", async () => {
+        const { actor, values, saves, change } = startForm([], { medicine: "m1", unit: "tablet" });
+        try {
+            expect(values.unit).toBe("tablet"); // opening does not recalculate
+            await change("medicine", "m2");
+            expect(values.unit).toBe("tablet");
+            await change("medicine", "m1");
+            expect(values.unit).toBe("bottle");
+            expect(saves.at(-1)?.unit).toBe("bottle");
+            await change("unit", "capsule");
+            expect(values.unit).toBe("capsule");
+            await change("medicine", "m2");
+            expect(values.unit).toBe("tablet");
+            expect(saves.at(-1)?.unit).toBe("tablet");
+            await change("medicine", undefined);
+            expect(values.unit).toBeUndefined();
+            expect(saves.at(-1)?.unit).toBeUndefined();
+        } finally { actor.stop(); }
+    });
+
+    it("lets a rule assignment replace the automatic unit", async () => {
+        const rules = [{ id: "assign", condition: "true", program: { id: "p" }, programRuleActions: [
+            { programRuleActionType: "ASSIGN", dataElement: { id: "unit" }, data: "'tablet'" },
+        ] }];
+        const { actor, values, saves, change } = startForm(rules);
+        try {
+            await change("medicine", "m1");
+            expect(values.unit).toBe("tablet");
+            expect(saves.at(-1)?.unit).toBe("tablet");
+        } finally { actor.stop(); }
+    });
+
+    it("clears an automatic unit hidden by a rule before saving", async () => {
+        const rules = [{ id: "hide", condition: "true", program: { id: "p" }, programRuleActions: [
+            { programRuleActionType: "HIDEFIELD", dataElement: { id: "unit" } },
+        ] }];
+        const { actor, values, saves, change } = startForm(rules);
+        try {
+            await change("medicine", "m1");
+            expect(values.unit).toBeUndefined();
+            expect(saves.at(-1)?.unit).toBeUndefined();
+        } finally { actor.stop(); }
+    });
+
+    it("does not persist an auto unit excluded by rule option filtering", async () => {
+        const rules = [{ id: "exclude", condition: "true", program: { id: "p" }, programRuleActions: [
+            { programRuleActionType: "HIDEOPTION", dataElement: { id: "unit" }, option: { id: "bottle-id" } },
+        ] }];
+        const { actor, values, saves, change } = startForm(rules, { unit: "tablet" });
+        try {
+            await change("medicine", "m1");
+            expect(values.unit).toBeUndefined();
+            expect(saves.at(-1)?.unit).toBeUndefined();
+        } finally { actor.stop(); }
     });
 });

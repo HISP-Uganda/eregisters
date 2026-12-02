@@ -81,6 +81,7 @@ describe("readVisitSummaries", () => {
 
         expect(await readVisitSummaries(driver, "main", "ou")).toEqual([
             {
+                event: "v1",
                 trackedEntity: "here",
                 occurredAt: "2026-10-28",
                 createdAt: "2026-10-28T08:00:00.000",
