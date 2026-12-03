@@ -54,7 +54,7 @@ export function parseDateSelection(value: React.Key | boolean): [string, string]
 }
 
 /** What a column filter's selected menu values ask for, parsed once for any number of rows. */
-export interface ColumnSelection {
+interface ColumnSelection {
 	includeEmpty: boolean;
 	dateRanges: Array<[string, string]>;
 	numberRanges: Array<[number | null, number | null]>;

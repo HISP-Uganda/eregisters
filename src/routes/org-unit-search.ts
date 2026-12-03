@@ -1,10 +1,10 @@
-export interface OrgUnitLike {
+ interface OrgUnitLike {
     id: string;
     name: string;
     path: string;
 }
 
-export type OrgUnitSearchIndex = Map<string, string>;
+ type OrgUnitSearchIndex = Map<string, string>;
 
 /**
  * Precompute a lowercase lineage string ("great-grand > grand > parent > self")

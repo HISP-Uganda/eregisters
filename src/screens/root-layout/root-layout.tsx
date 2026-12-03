@@ -1,6 +1,6 @@
 import { MenuOutlined } from "@ant-design/icons";
 import { useConfig } from "@dhis2/app-runtime";
-import { Outlet } from "@tanstack/react-router";
+import { Link, Outlet } from "@tanstack/react-router";
 import { useSelector } from "@xstate/react";
 import { Alert, Button, Drawer, Flex, Grid, Layout, Tooltip, Typography } from "antd";
 import React, { useState } from "react";
@@ -87,7 +87,9 @@ export function RootLayout() {
     const [drawerOpen, setDrawerOpen] = useState(false);
     const screens = Grid.useBreakpoint();
     const isMobile = !screens.lg;
-    const isLarge = !screens.xl;
+    // The full set of header actions needs more room than the xl breakpoint
+    // provides. Keep them in the navigation drawer until the viewport is wide.
+    const useNavigationDrawer = !screens.xxl;
 
     const navItems = (vertical: boolean) => (
         <NavItems
@@ -116,18 +118,29 @@ export function RootLayout() {
                 }}
             >
                 <Flex align="center" gap={isMobile ? "middle" : "large"}>
-                    <img
-                        src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Coat_of_arms_of_Uganda.svg"
-                        alt="Uganda Coat of Arms"
-                        style={{ height: isMobile ? 36 : 54 }}
-                    />
-                    <Title level={isMobile ? 5 : 3} style={{ margin: 0, color: "#1f4788" }}>
-                        Medical <Text style={{ fontWeight: 300 }}>eRegistry</Text>
-                    </Title>
+                    <Link
+                        to="/"
+                        aria-label="Go to data entry"
+                        style={{ display: "inline-flex", alignItems: "center", gap: isMobile ? 16 : 24 }}
+                    >
+                        <img
+                            src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Coat_of_arms_of_Uganda.svg"
+                            alt="Uganda Coat of Arms"
+                            style={{ height: isMobile ? 36 : 54 }}
+                        />
+                        <Title level={isMobile ? 5 : 3} style={{ margin: 0, color: "#1f4788" }}>
+                            Medical <Text style={{ fontWeight: 300 }}>eRegistry</Text>
+                        </Title>
+                    </Link>
                     {appVersion?.full && <AppVersion version={appVersion.full} storageBackend={storageBackend} />}
                 </Flex>
-                {isMobile || isLarge ? (
-                    <Button type="text" icon={<MenuOutlined style={{ fontSize: 20 }} />} onClick={() => setDrawerOpen(true)} />
+                {useNavigationDrawer ? (
+                    <Button
+                        type="text"
+                        aria-label="Open navigation"
+                        icon={<MenuOutlined style={{ fontSize: 20 }} />}
+                        onClick={() => setDrawerOpen(true)}
+                    />
                 ) : (
                     navItems(false)
                 )}

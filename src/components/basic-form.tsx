@@ -2,6 +2,7 @@ import { Form, FormInstance, Typography } from "antd";
 import React, { useCallback } from "react";
 import { useMetadata } from "@/hooks/useMetadata";
 import { useUIConfig } from "@/hooks/useUIConfig";
+import { useDateOccurredAtAutofill } from "@/hooks/useDateOccurredAtAutofill";
 import { EventContext } from "@/machines";
 import { buildCurrentDataElements } from "@/utils/form-fields";
 import { DataElementRenderer } from "./data-element-renderer";
@@ -10,13 +11,17 @@ import { SubsectionGroups } from "./subsection-groups";
 export default function BasicForm({
     section,
     form,
+    visitDate,
 }: {
     section: string;
     form: FormInstance;
+    visitDate?: unknown;
 }) {
     const eventActor = EventContext.useActorRef();
     const { program } = useMetadata();
     const uiConfig = useUIConfig();
+    const referenceDate = Form.useWatch("occurredAt", { form, preserve: true }) ?? visitDate;
+    useDateOccurredAtAutofill(form, referenceDate);
     const ruleResult = EventContext.useSelector(
         (state) => state.context.ruleResult,
     );
@@ -64,6 +69,8 @@ export default function BasicForm({
                             sectionLength={groupLength}
                             form={form}
                             onFieldChange={onFieldChange}
+                            referenceDate={referenceDate}
+                            useOccurredAtReference={uiConfig.dateValidationOccurredAtFields?.includes(dataElement.id)}
                         />
                     )}
                 />
@@ -84,6 +91,8 @@ export default function BasicForm({
                         sectionLength={groupLength}
                         form={form}
                         onFieldChange={onFieldChange}
+                        referenceDate={referenceDate}
+                        useOccurredAtReference={uiConfig.dateValidationOccurredAtFields?.includes(dataElement.id)}
                     />
                 )}
             />

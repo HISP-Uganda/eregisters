@@ -1,11 +1,11 @@
 /** Progress of a store copy, as the storage-boot machine reports it to the UI. */
 export type MigrationProgress =
-    | { phase: "idle" }
-    | { phase: "checking" }
-    | { phase: "copying"; table: string; copied: number; total: number }
-    | { phase: "verifying" }
-    | { phase: "done" }
-    | { phase: "failed"; error: string };
+	| { phase: "idle" }
+	| { phase: "checking" }
+	| { phase: "copying"; table: string; copied: number; total: number }
+	| { phase: "verifying" }
+	| { phase: "done" }
+	| { phase: "failed"; error: string };
 
 /**
  * The steps of one store copy (previous store -> live store), in either
@@ -35,70 +35,70 @@ export type CopyVerdict = "current" | "fresh" | "needs-copy" | "cleanup-owed";
  * re-fetchable from DHIS2; tracker data isn't, so this never fails the copy).
  */
 export interface VerifyReport {
-    metadataRepull: boolean;
+	metadataRepull: boolean;
 }
 
 /** Ids written to the live store so far, per table — what `rollback` removes. */
 export type WrittenKeys = Record<string, string[]>;
 
-export type ProgressReporter = (progress: MigrationProgress) => void;
+type ProgressReporter = (progress: MigrationProgress) => void;
 
 /** The sync checkpoints a copy carried across — timestamps only, for the boot log. */
 export interface CopiedCheckpoint {
-    lastPullAt?: string;
-    lastPushAt?: string;
-    lastMetadataSync?: string;
+	lastPullAt?: string;
+	lastPushAt?: string;
+	lastMetadataSync?: string;
 }
 
 export interface StoreCopySteps {
-    /** The `copyTracker` table labels, in copy order — lets the UI show "step n of m". */
-    readonly tables: readonly string[];
-    detect(): Promise<CopyVerdict>;
-    /**
-     * Before copying INTO the live store: if it still holds leftovers of
-     * an earlier, still-current copy OUT of it (its cleanup failed), drop
-     * them — otherwise rows deleted since would come back through the
-     * upserts. "Still current" proves the store hasn't been live since, so
-     * everything in it is stale.
-     */
-    prepareTarget(): Promise<void>;
-    /**
-     * Copies every tracker table (plus hmis drafts in the reverse
-     * direction). `onWritten` fires after each table's write commits, so a
-     * failure partway through still leaves the earlier tables' ids known
-     * to `rollback`.
-     */
-    copyTracker(
-        report: ProgressReporter,
-        onWritten: (table: string, ids: string[]) => void,
-    ): Promise<void>;
-    /** `sync_state` + `metadata_versions` config rows (the data/metadata checkpoints). */
-    copyConfig(): Promise<CopiedCheckpoint>;
-    copyMetadata(): Promise<void>;
-    /**
-     * Throws when any written id, any of its nested attribute/data-value
-     * rows, or the copied sync checkpoint is missing from the live store —
-     * wayfinder ticket "What must the verifying state check beyond tracker
-     * ids?". Metadata shortfalls don't throw (see `VerifyReport`).
-     */
-    verify(written: WrittenKeys): Promise<VerifyReport>;
-    markComplete(): Promise<void>;
-    /** Drops the previous store's copied data. Only ever after markComplete. */
-    cleanup(): Promise<void>;
-    /** Removes a failed copy's partial writes from the live store. */
-    rollback(written: WrittenKeys): Promise<void>;
+	/** The `copyTracker` table labels, in copy order — lets the UI show "step n of m". */
+	readonly tables: readonly string[];
+	detect(): Promise<CopyVerdict>;
+	/**
+	 * Before copying INTO the live store: if it still holds leftovers of
+	 * an earlier, still-current copy OUT of it (its cleanup failed), drop
+	 * them — otherwise rows deleted since would come back through the
+	 * upserts. "Still current" proves the store hasn't been live since, so
+	 * everything in it is stale.
+	 */
+	prepareTarget(): Promise<void>;
+	/**
+	 * Copies every tracker table (plus hmis drafts in the reverse
+	 * direction). `onWritten` fires after each table's write commits, so a
+	 * failure partway through still leaves the earlier tables' ids known
+	 * to `rollback`.
+	 */
+	copyTracker(
+		report: ProgressReporter,
+		onWritten: (table: string, ids: string[]) => void,
+	): Promise<void>;
+	/** `sync_state` + `metadata_versions` config rows (the data/metadata checkpoints). */
+	copyConfig(): Promise<CopiedCheckpoint>;
+	copyMetadata(): Promise<void>;
+	/**
+	 * Throws when any written id, any of its nested attribute/data-value
+	 * rows, or the copied sync checkpoint is missing from the live store —
+	 * wayfinder ticket "What must the verifying state check beyond tracker
+	 * ids?". Metadata shortfalls don't throw (see `VerifyReport`).
+	 */
+	verify(written: WrittenKeys): Promise<VerifyReport>;
+	markComplete(): Promise<void>;
+	/** Drops the previous store's copied data. Only ever after markComplete. */
+	cleanup(): Promise<void>;
+	/** Removes a failed copy's partial writes from the live store. */
+	rollback(written: WrittenKeys): Promise<void>;
 }
 
 /** Total keys of one nested record field (`attributes` / `dataValues`) across rows. */
 export function countNestedKeys<T>(rows: T[], field: keyof T): number {
-    let total = 0;
-    for (const row of rows) {
-        const nested = row[field];
-        if (nested && typeof nested === "object") {
-            total += Object.keys(nested).length;
-        }
-    }
-    return total;
+	let total = 0;
+	for (const row of rows) {
+		const nested = row[field];
+		if (nested && typeof nested === "object") {
+			total += Object.keys(nested).length;
+		}
+	}
+	return total;
 }
 
 /**
@@ -107,39 +107,39 @@ export function countNestedKeys<T>(rows: T[], field: keyof T): number {
  * so only a shortfall is loss.
  */
 export function assertNestedRows(
-    label: string,
-    expected: number,
-    found: number,
+	label: string,
+	expected: number,
+	found: number,
 ): void {
-    if (found < expected) {
-        throw new Error(
-            `Migration verification failed: ${label} expected at least ${expected}, found ${found}`,
-        );
-    }
+	if (found < expected) {
+		throw new Error(
+			`Migration verification failed: ${label} expected at least ${expected}, found ${found}`,
+		);
+	}
 }
 
 /** Throws unless every checkpoint value that was copied reads back unchanged. */
 export function assertCheckpoint(
-    copied: CopiedCheckpoint,
-    readBack: CopiedCheckpoint,
+	copied: CopiedCheckpoint,
+	readBack: CopiedCheckpoint,
 ): void {
-    for (const key of ["lastPullAt", "lastPushAt", "lastMetadataSync"] as const) {
-        if (copied[key] !== undefined && copied[key] !== readBack[key]) {
-            throw new Error(
-                `Migration verification failed: ${key} copied as ${copied[key]} but reads back ${readBack[key] ?? "missing"}`,
-            );
-        }
-    }
+	for (const key of ["lastPullAt", "lastPushAt", "lastMetadataSync"] as const) {
+		if (copied[key] !== undefined && copied[key] !== readBack[key]) {
+			throw new Error(
+				`Migration verification failed: ${key} copied as ${copied[key]} but reads back ${readBack[key] ?? "missing"}`,
+			);
+		}
+	}
 }
 
 /** Tables whose target row count fell short of the source's distinct keys. */
 export function metadataShortfalls(
-    expected: Record<string, number>,
-    found: Record<string, number>,
+	expected: Record<string, number>,
+	found: Record<string, number>,
 ): string[] {
-    return Object.entries(expected)
-        .filter(([table, count]) => (found[table] ?? 0) < count)
-        .map(([table]) => table);
+	return Object.entries(expected)
+		.filter(([table, count]) => (found[table] ?? 0) < count)
+		.map(([table]) => table);
 }
 
 /**
@@ -154,52 +154,52 @@ export function metadataShortfalls(
  * still fails: skipping the row would let cleanup delete it.
  */
 export async function copyTable<T>(
-    report: ProgressReporter,
-    descriptor: {
-        label: string;
-        read: () => Promise<T[]>;
-        write: (rows: T[]) => Promise<void>;
-        idOf: (row: T) => string;
-        required?: (keyof T & string)[];
-    },
+	report: ProgressReporter,
+	descriptor: {
+		label: string;
+		read: () => Promise<T[]>;
+		write: (rows: T[]) => Promise<void>;
+		idOf: (row: T) => string;
+		required?: (keyof T & string)[];
+	},
 ): Promise<string[]> {
-    const rows = await descriptor.read();
-    assertRequiredRefs(descriptor.label, rows, descriptor.required ?? []);
-    report({
-        phase: "copying",
-        table: descriptor.label,
-        copied: 0,
-        total: rows.length,
-    });
-    if (rows.length > 0) {
-        await descriptor.write(rows);
-    }
-    report({
-        phase: "copying",
-        table: descriptor.label,
-        copied: rows.length,
-        total: rows.length,
-    });
-    return rows.map(descriptor.idOf);
+	const rows = await descriptor.read();
+	assertRequiredRefs(descriptor.label, rows, descriptor.required ?? []);
+	report({
+		phase: "copying",
+		table: descriptor.label,
+		copied: 0,
+		total: rows.length,
+	});
+	if (rows.length > 0) {
+		await descriptor.write(rows);
+	}
+	report({
+		phase: "copying",
+		table: descriptor.label,
+		copied: rows.length,
+		total: rows.length,
+	});
+	return rows.map(descriptor.idOf);
 }
 
 function assertRequiredRefs<T>(
-    label: string,
-    rows: T[],
-    required: (keyof T & string)[],
+	label: string,
+	rows: T[],
+	required: (keyof T & string)[],
 ): void {
-    const problems = required
-        .map((field) => ({
-            field,
-            count: rows.filter(
-                (row) => row[field] === undefined || row[field] === null || row[field] === "",
-            ).length,
-        }))
-        .filter(({ count }) => count > 0)
-        .map(({ field, count }) => `${count} rows missing ${field}`);
-    if (problems.length > 0) {
-        throw new Error(`${label}: ${problems.join(", ")}`);
-    }
+	const problems = required
+		.map((field) => ({
+			field,
+			count: rows.filter(
+				(row) => row[field] === undefined || row[field] === null || row[field] === "",
+			).length,
+		}))
+		.filter(({ count }) => count > 0)
+		.map(({ field, count }) => `${count} rows missing ${field}`);
+	if (problems.length > 0) {
+		throw new Error(`${label}: ${problems.join(", ")}`);
+	}
 }
 
 /**
@@ -214,55 +214,55 @@ function assertRequiredRefs<T>(
  * copy while the flag says there is nothing left to copy.
  */
 export async function runStoreCopy(
-    steps: StoreCopySteps,
-    report: ProgressReporter,
+	steps: StoreCopySteps,
+	report: ProgressReporter,
 ): Promise<void> {
-    const verdict = await steps.detect();
-    if (verdict === "current") {
-        report({ phase: "done" });
-        return;
-    }
-    if (verdict === "cleanup-owed") {
-        await runCleanup(steps);
-        report({ phase: "done" });
-        return;
-    }
-    report({ phase: "checking" });
-    if (verdict === "fresh") {
-        await steps.markComplete();
-        report({ phase: "done" });
-        return;
-    }
+	const verdict = await steps.detect();
+	if (verdict === "current") {
+		report({ phase: "done" });
+		return;
+	}
+	if (verdict === "cleanup-owed") {
+		await runCleanup(steps);
+		report({ phase: "done" });
+		return;
+	}
+	report({ phase: "checking" });
+	if (verdict === "fresh") {
+		await steps.markComplete();
+		report({ phase: "done" });
+		return;
+	}
 
-    const written: WrittenKeys = {};
-    try {
-        await steps.prepareTarget();
-        await steps.copyTracker(report, (table, ids) => {
-            written[table] = ids;
-        });
-        await steps.copyConfig();
-        await steps.copyMetadata();
-        report({ phase: "verifying" });
-        await steps.verify(written);
-        await steps.markComplete();
-    } catch (error) {
-        await steps.rollback(written);
-        report({
-            phase: "failed",
-            error: error instanceof Error ? error.message : String(error),
-        });
-        return;
-    }
+	const written: WrittenKeys = {};
+	try {
+		await steps.prepareTarget();
+		await steps.copyTracker(report, (table, ids) => {
+			written[table] = ids;
+		});
+		await steps.copyConfig();
+		await steps.copyMetadata();
+		report({ phase: "verifying" });
+		await steps.verify(written);
+		await steps.markComplete();
+	} catch (error) {
+		await steps.rollback(written);
+		report({
+			phase: "failed",
+			error: error instanceof Error ? error.message : String(error),
+		});
+		return;
+	}
 
-    await runCleanup(steps);
-    report({ phase: "done" });
+	await runCleanup(steps);
+	report({ phase: "done" });
 }
 
 /** Cleanup failures are logged only — the next boot sees "cleanup-owed" and retries. */
 async function runCleanup(steps: StoreCopySteps): Promise<void> {
-    try {
-        await steps.cleanup();
-    } catch (error) {
-        console.error("Store copy cleanup failed:", error);
-    }
+	try {
+		await steps.cleanup();
+	} catch (error) {
+		console.error("Store copy cleanup failed:", error);
+	}
 }

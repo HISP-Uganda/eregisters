@@ -4,6 +4,7 @@ import { Card, Form, FormInstance } from "antd";
 import { useUIConfig } from "@/hooks/useUIConfig";
 import { useMedicineUnitConfig } from "@/hooks/useMedicineUnitConfig";
 import { useMetadata } from "@/hooks/useMetadata";
+import { useDateOccurredAtAutofill } from "@/hooks/useDateOccurredAtAutofill";
 import { buildMedicineUnitRuntime } from "@/medicine-units/autofill";
 import { EventContext } from "@/machines";
 import { ProgramStage } from "@/schemas";
@@ -14,9 +15,11 @@ import { SubsectionGroups } from "./subsection-groups";
 export default function ProgramStageForm({
     form,
     programStage,
+    referenceDate,
 }: {
     form: FormInstance;
     programStage: ProgramStage;
+    referenceDate?: unknown;
 }) {
     const eventActor = EventContext.useActorRef();
     const ruleResult = EventContext.useSelector((a) => a.context.ruleResult);
@@ -24,6 +27,7 @@ export default function ProgramStageForm({
     const uiConfig = useUIConfig();
     const medicineUnitConfig = useMedicineUnitConfig();
     const { dataElements, optionSets, optionGroups } = useMetadata();
+    useDateOccurredAtAutofill(form, referenceDate);
     const medicineUnit = useMemo(() =>
         programStage.id === "DA0Yt3V16AN"
             ? buildMedicineUnitRuntime(medicineUnitConfig, programStage, dataElements, optionSets, optionGroups)
@@ -75,6 +79,8 @@ export default function ProgramStageForm({
                                 sectionLength={groupLength}
                                 form={form}
                                 onFieldChange={onFieldChange}
+                                referenceDate={referenceDate}
+                                useOccurredAtReference={uiConfig.dateValidationOccurredAtFields?.includes(dataElement.id)}
                             />
                         )}
                     />

@@ -2,6 +2,7 @@ import { useDataEngine, useDataQuery } from "@dhis2/app-runtime";
 import { saveToDataStore } from "@/db/app-data-store";
 import { createRoute } from "@tanstack/react-router";
 import {
+    App,
     Button,
     Divider,
     Flex,
@@ -12,10 +13,13 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useMetadataStore } from "@/hooks/useMetadataStore";
+import { useMetadata } from "@/hooks/useMetadata";
 import { useUIConfig } from "@/hooks/useUIConfig";
 import { DEFAULT_DATA_PULL_PAGE_SIZE } from "@/schemas";
+import { resolveVisitsTodayColumns, visitsTodayColumnChoices } from "@/screens/client-search/visits-today-columns";
+import { dateDataElementChoices } from "@/utils/date-validation-reference";
 import { AdminRoute } from "./admin";
 
 dayjs.extend(relativeTime);
@@ -122,11 +126,134 @@ function ReportVerifiers({
 }
 
 const NO_ROLES: string[] = [];
+const NO_FIELDS: string[] = [];
+
+function VisitsTodayColumnSetting({
+    saved,
+    choices,
+    onSave,
+}: {
+    saved: string[] | undefined;
+    choices: ReturnType<typeof visitsTodayColumnChoices>;
+    onSave: (columns: string[]) => Promise<void>;
+}) {
+    const { message: appMessage } = App.useApp();
+    const [selected, setSelected] = useState<string[]>(saved ?? []);
+    const [saving, setSaving] = useState(false);
+    useEffect(() => setSelected(saved ?? []), [saved]);
+    const byKey = new Map(choices.map((choice) => [choice.key, choice]));
+    const options = [
+        ...choices.map(({ key, label }) => ({ value: key, label })),
+        ...selected.filter((key) => !byKey.has(key)).map((key) => ({ value: key, label: `Missing: ${key}` })),
+    ];
+    const move = (from: number, to: number) => setSelected((current) => {
+        const next = [...current];
+        [next[from], next[to]] = [next[to], next[from]];
+        return next;
+    });
+
+    async function save() {
+        setSaving(true);
+        try {
+            await onSave(selected);
+            appMessage.success("Visits Today columns saved");
+        } catch {
+            appMessage.error("Failed to save Visits Today columns");
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return <Flex vertical gap={8}>
+        <Typography.Text strong>Visits Today Columns</Typography.Text>
+        <Typography.Text type="secondary">
+            Choose tracker attributes and data elements from the main visit. The order below is the table order.
+            Staff can filter the displayed columns; fields with option sets get option dropdowns.
+        </Typography.Text>
+        <Select
+            mode="multiple"
+            allowClear
+            showSearch={{ optionFilterProp: "label" }}
+            maxTagCount="responsive"
+            placeholder="Choose at least one column"
+            options={options}
+            value={selected}
+            onChange={setSelected}
+            style={{ width: "100%" }}
+        />
+        {selected.map((key, index) => <Flex key={key} align="center" gap={8}>
+            <Typography.Text style={{ flex: 1 }}>{byKey.get(key)?.label ?? `Missing: ${key}`}</Typography.Text>
+            <Button size="small" aria-label={`Move ${key} up`} disabled={index === 0} onClick={() => move(index, index - 1)}>↑</Button>
+            <Button size="small" aria-label={`Move ${key} down`} disabled={index === selected.length - 1} onClick={() => move(index, index + 1)}>↓</Button>
+        </Flex>)}
+        <Button type="primary" loading={saving} disabled={selected.length === 0} onClick={save} style={{ alignSelf: "flex-start" }}>
+            Save columns
+        </Button>
+    </Flex>;
+}
+
+function DateFieldSetting({
+    title,
+    description,
+    placeholder,
+    saved,
+    options,
+    onSave,
+}: {
+    title: string;
+    description: string;
+    placeholder: string;
+    saved: string[];
+    options: Array<{ value: string; label: string }>;
+    onSave: (fields: string[]) => Promise<void>;
+}) {
+    const { message: appMessage } = App.useApp();
+    const [fields, setFields] = useState(saved);
+    const [saving, setSaving] = useState(false);
+    useEffect(() => setFields(saved), [saved]);
+    const choices = [
+        ...options,
+        ...saved.filter((id) => !options.some(({ value }) => value === id))
+            .map((id) => ({ value: id, label: `Missing: ${id}` })),
+    ];
+
+    async function save() {
+        setSaving(true);
+        try {
+            await onSave(fields);
+            appMessage.success(`${title} saved`);
+        } catch {
+            appMessage.error(`Failed to save ${title.toLowerCase()}`);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return <Flex vertical gap={8}>
+        <Typography.Text strong>{title}</Typography.Text>
+        <Typography.Text type="secondary">{description}</Typography.Text>
+        <Flex gap={12} align="center">
+            <Select
+                mode="multiple"
+                allowClear
+                showSearch={{ optionFilterProp: "label" }}
+                placeholder={placeholder}
+                options={choices}
+                value={fields}
+                onChange={setFields}
+                style={{ flex: 1, minWidth: 0 }}
+            />
+            <Button type="primary" loading={saving} onClick={save}>Save</Button>
+        </Flex>
+    </Flex>;
+}
 
 function AppSettings() {
     const engine = useDataEngine();
     const metadataStore = useMetadataStore();
     const uiConfig = useUIConfig();
+    const metadata = useMetadata();
+    const { dataElements } = metadata;
     const [broadcastingApp, setBroadcastingApp] = useState(false);
     const [broadcastingMetadata, setBroadcastingMetadata] = useState(false);
     const [savingPageSize, setSavingPageSize] = useState(false);
@@ -199,6 +326,13 @@ function AppSettings() {
 
     const appTs = uiConfig.reloadSignal.app?.timestamp;
     const metadataTs = uiConfig.reloadSignal.metadata?.timestamp;
+    const dateFields = dateDataElementChoices(dataElements);
+    const autoFillDateFields = dateFields.filter(({ value }) => dataElements.get(value)?.valueType === "DATE");
+    const visitsTodayChoices = visitsTodayColumnChoices(metadata);
+    const savedVisitsTodayColumns = useMemo(
+        () => uiConfig.visitsTodayColumns ?? resolveVisitsTodayColumns(metadata, undefined).map(({ key }) => key),
+        [uiConfig.visitsTodayColumns, metadata.program],
+    );
 
     return (
         // Own scroll area: the admin layout's <Content> is a fixed-height
@@ -241,6 +375,36 @@ function AppSettings() {
                 <ReportVerifiers
                     saved={uiConfig.verifierRoles ?? NO_ROLES}
                     onSave={(verifierRoles) => saveConfig({ verifierRoles })}
+                />
+
+                <Divider style={{ margin: 0 }} />
+
+                <DateFieldSetting
+                    title="Date Validation Reference"
+                    description="Select date fields whose allowed dates should be checked against the event date (occurredAt) instead of today. Future date fields allow dates on or after the event date; other date fields allow dates on or before it. Fields without an event date temporarily use today."
+                    placeholder="All date fields use today"
+                    saved={uiConfig.dateValidationOccurredAtFields ?? NO_FIELDS}
+                    options={dateFields}
+                    onSave={(dateValidationOccurredAtFields) => saveConfig({ dateValidationOccurredAtFields })}
+                />
+
+                <Divider style={{ margin: 0 }} />
+
+                <DateFieldSetting
+                    title="Auto-fill Dates from Event Date"
+                    description="Select DATE fields to fill with occurredAt when they are blank. Dates already entered are preserved. DATETIME fields need a time and are not included."
+                    placeholder="No fields are auto-filled"
+                    saved={uiConfig.dateAutoFillOccurredAtFields ?? NO_FIELDS}
+                    options={autoFillDateFields}
+                    onSave={(dateAutoFillOccurredAtFields) => saveConfig({ dateAutoFillOccurredAtFields })}
+                />
+
+                <Divider style={{ margin: 0 }} />
+
+                <VisitsTodayColumnSetting
+                    saved={savedVisitsTodayColumns}
+                    choices={visitsTodayChoices}
+                    onSave={(visitsTodayColumns) => saveConfig({ visitsTodayColumns })}
                 />
 
                 <Divider style={{ margin: 0 }} />

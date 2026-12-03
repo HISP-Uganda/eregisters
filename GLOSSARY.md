@@ -22,6 +22,9 @@ When the client's most recently created visit known on this device was entered. 
 **Visits Today**:
 The facility's clients with a visit whose Visit Date is today. Counts clients, not visits. _Avoid_: Today's visits (as a visit count).
 
+**Visits Today column selection**:
+The administrator's ordered choice of client attributes, main-visit data elements, and built-in fields shown for each client in Visits Today. A data element's value comes from the visit opened by that row.
+
 **Registered Today**:
 The facility's clients registered today.
 
@@ -33,6 +36,12 @@ The dispensing unit option used for a medicine without an explicit medicine-to-d
 
 **Dispensing unit**:
 The option selected in a Medicines and Supplies record to describe the unit in which its medicine is dispensed. A clinician may choose or override it for that record.
+
+**Date validation reference**:
+The day against which a date data element's allowed past or future dates are checked. It is today unless an administrator chooses the containing event's date for that field.
+
+**Event-date auto-fill**:
+The event's date copied into a configured date data element when that field is blank and visible, including when a hidden field becomes visible. An entered date stays in place.
 
 **Report verification**:
 Confirming an HMIS report for a period once the period has ended, which submits its values and marks it complete in DHIS2. It can be re-submitted or revoked.

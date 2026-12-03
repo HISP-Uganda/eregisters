@@ -18,6 +18,7 @@ import { EventForRules, executeProgramRules } from "@/program-rules/execute-prog
 import { applyRuleResultsToForm, mergeChangedField, mergeFormData, FormEvent } from "./common";
 import { medicineUnitPatch, unitAllowedByRules, type MedicineUnitRuntime } from "@/medicine-units/autofill";
 import { whileSaving } from "@/app-update/unsaved-work";
+import { dateAutofillPatch } from "@/utils/date-occurred-at-autofill";
 
 function evaluateEventRules(context: {
     ruleEnvironment?: RuleEnvironment;
@@ -69,6 +70,9 @@ export const eventFormMachine = setup({
             allEnrollmentEvents: EventForRules[];
             hasPendingChanges: boolean;
             pendingAutoUnit: { runtime: MedicineUnitRuntime; code: string | undefined } | null;
+            pendingAutoDates: Record<string, string> | null;
+            autoFillDateIds: readonly string[];
+            previousHiddenFields: readonly string[];
         },
         input: {} as {
             programRules: ProgramRule[];
@@ -85,6 +89,10 @@ export const eventFormMachine = setup({
         },
     },
     actions: {
+        setAutoFillDateIds: assign(({ event }) => {
+            assertEvent(event, "SET_AUTO_FILL_DATE_IDS");
+            return { autoFillDateIds: event.fieldIds };
+        }),
         updateForm: ({ context: { form, event } }) => {
             form.setFieldsValue(event.dataValues);
         },
@@ -94,9 +102,18 @@ export const eventFormMachine = setup({
         updateField: assign(({ context, event }) => {
             assertEvent(event, "FIELD_CHANGED");
             const merged = mergeChangedField({ context, event });
+            const autoFillDateIds = event.autoFillDateIds
+                ? [...new Set([...context.autoFillDateIds, ...event.autoFillDateIds])]
+                : context.autoFillDateIds;
+            const datePatch = (event.autoFillDateIds || event.changedFieldId === "occurredAt")
+                ? dateAutofillPatch(merged, autoFillDateIds.filter((id) => !context.ruleResult.hiddenFields.includes(id)))
+                : {};
             const patch = medicineUnitPatch(event.medicineUnit, event.changedFieldId, merged[event.changedFieldId ?? ""]);
             return {
-                formData: patch ? { ...merged, ...patch } : merged,
+                formData: { ...merged, ...datePatch, ...patch },
+                pendingAutoDates: Object.keys(datePatch).length ? datePatch : null,
+                autoFillDateIds,
+                previousHiddenFields: context.ruleResult.hiddenFields,
                 pendingAutoUnit: patch && event.medicineUnit
                     ? { runtime: event.medicineUnit, code: patch[event.medicineUnit.targetId] }
                     : null,
@@ -108,8 +125,20 @@ export const eventFormMachine = setup({
                 context.form.setFieldsValue({ [id]: context.formData[id] });
             }
         },
+        syncAutoDatesToForm: ({ context }) => {
+            if (context.pendingAutoDates) context.form.setFieldsValue(context.pendingAutoDates);
+        },
         applyRuleResults: assign(({ context }) => {
             let { formData, ruleResult } = context;
+            const newlyVisible = context.autoFillDateIds.filter((id) =>
+                context.previousHiddenFields.includes(id) && !ruleResult.hiddenFields.includes(id),
+            );
+            const unhiddenDatePatch = dateAutofillPatch(formData, newlyVisible);
+            if (Object.keys(unhiddenDatePatch).length) {
+                formData = { ...formData, ...unhiddenDatePatch };
+                context.form.setFieldsValue(unhiddenDatePatch);
+                ruleResult = evaluateEventRules({ ...context, formData, ruleResult });
+            }
             const pending = context.pendingAutoUnit;
             if (pending?.code &&
                 !(pending.runtime.targetId in ruleResult.assignments) &&
@@ -195,6 +224,9 @@ export const eventFormMachine = setup({
             previousAssignments: {},
             hasPendingChanges: false,
             pendingAutoUnit: null,
+            pendingAutoDates: null,
+            autoFillDateIds: [],
+            previousHiddenFields: [],
         };
     },
     states: {
@@ -207,18 +239,21 @@ export const eventFormMachine = setup({
         editing: {
             entry: ["executeRulesSync", "applyRuleResults"],
             on: {
+                SET_AUTO_FILL_DATE_IDS: { actions: "setAutoFillDateIds" },
                 FIELD_CHANGED: {
                     target: "persisting",
-                    actions: ["updateField", "syncAutoUnitToForm", "executeRulesSync", "applyRuleResults"],
+                    actions: ["updateField", "syncAutoDatesToForm", "syncAutoUnitToForm", "executeRulesSync", "applyRuleResults"],
                 },
             },
         },
         persisting: {
             entry: assign({ hasPendingChanges: false }),
             on: {
+                SET_AUTO_FILL_DATE_IDS: { actions: "setAutoFillDateIds" },
                 FIELD_CHANGED: {
                     actions: [
                         "updateField",
+                        "syncAutoDatesToForm",
                         "syncAutoUnitToForm",
                         "executeRulesSync",
                         "applyRuleResults",

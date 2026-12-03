@@ -54,6 +54,7 @@ type TabContext = {
 	ruleResult: ProgramRuleResult;
 	uiConfig: UIConfig;
 	form: FormInstance;
+	referenceDate?: unknown;
 	services: unknown;
 	onFieldChange: (dataElement: string, value: any) => void;
 };
@@ -105,6 +106,8 @@ function sectionTabs(stage: ProgramStage, c: TabContext) {
 									sectionLength={groupLength}
 									form={c.form}
 									onFieldChange={c.onFieldChange}
+									referenceDate={c.referenceDate}
+									useOccurredAtReference={c.uiConfig.dateValidationOccurredAtFields?.includes(dataElement.id)}
 								/>
 							)}
 						/>

@@ -1,24 +1,24 @@
 import type {
-    FlattenedEnrollment,
-    FlattenedEvent,
-    FlattenedTrackedEntity,
-    TrackedEntity,
+	FlattenedEnrollment,
+	FlattenedEvent,
+	FlattenedTrackedEntity,
+	TrackedEntity,
 } from "@/schemas";
 import {
-    mergeBulkEnrollments,
-    mergeBulkEvents,
-    mergeBulkTrackedEntities,
+	mergeBulkEnrollments,
+	mergeBulkEvents,
+	mergeBulkTrackedEntities,
 } from "./merge-utils";
 import { flattenEnrollment, flattenEvent, flattenTrackedEntity } from "./flatten";
 import type {
-    createEnrollmentsDexieCollection,
-    createEventsDexieCollection,
-    createTrackedEntitiesDexieCollection,
+	createEnrollmentsDexieCollection,
+	createEventsDexieCollection,
+	createTrackedEntitiesDexieCollection,
 } from "./dexie/collections";
 import type {
-    createEnrollmentsSqliteCollection,
-    createEventsSqliteCollection,
-    createTrackedEntitiesSqliteCollection,
+	createEnrollmentsSqliteCollection,
+	createEventsSqliteCollection,
+	createTrackedEntitiesSqliteCollection,
 } from "./sqlite/collections";
 
 /**
@@ -43,69 +43,69 @@ import type {
 // interface declared elsewhere, so this file, like the original SQL-only
 // version it replaces, types against the concrete collection types the
 // dispatcher (`src/db/collections.ts`) actually returns.
-export type PulledTrackedEntityPageCollections = {
-    trackedEntities:
-        | ReturnType<typeof createTrackedEntitiesSqliteCollection>
-        | ReturnType<typeof createTrackedEntitiesDexieCollection>;
-    enrollments:
-        | ReturnType<typeof createEnrollmentsSqliteCollection>
-        | ReturnType<typeof createEnrollmentsDexieCollection>;
-    events:
-        | ReturnType<typeof createEventsSqliteCollection>
-        | ReturnType<typeof createEventsDexieCollection>;
+type PulledTrackedEntityPageCollections = {
+	trackedEntities:
+	| ReturnType<typeof createTrackedEntitiesSqliteCollection>
+	| ReturnType<typeof createTrackedEntitiesDexieCollection>;
+	enrollments:
+	| ReturnType<typeof createEnrollmentsSqliteCollection>
+	| ReturnType<typeof createEnrollmentsDexieCollection>;
+	events:
+	| ReturnType<typeof createEventsSqliteCollection>
+	| ReturnType<typeof createEventsDexieCollection>;
 };
 
 export type LocalLookups = {
-    getTrackedEntity: (
-        id: string,
-    ) => Promise<FlattenedTrackedEntity | undefined>;
-    getEnrollment: (id: string) => Promise<FlattenedEnrollment | undefined>;
-    getEvent: (id: string) => Promise<FlattenedEvent | undefined>;
+	getTrackedEntity: (
+		id: string,
+	) => Promise<FlattenedTrackedEntity | undefined>;
+	getEnrollment: (id: string) => Promise<FlattenedEnrollment | undefined>;
+	getEvent: (id: string) => Promise<FlattenedEvent | undefined>;
 };
 
 export async function writePulledTrackedEntityPage(
-    instances: TrackedEntity[],
-    collections: PulledTrackedEntityPageCollections,
-    getLocal: LocalLookups,
+	instances: TrackedEntity[],
+	collections: PulledTrackedEntityPageCollections,
+	getLocal: LocalLookups,
 ): Promise<void> {
-    // Identical slicing to sync.ts:724-736.
-    const serverTrackedEntities = instances.map(flattenTrackedEntity);
-    const serverEvents = instances.flatMap(({ enrollments }) =>
-        (enrollments ?? []).flatMap(({ events }) =>
-            (events ?? [])
-                .filter((event) => event.occurredAt)
-                .map(flattenEvent),
-        ),
-    );
-    const serverEnrollments = instances.flatMap(({ enrollments }) =>
-        (enrollments ?? []).map(flattenEnrollment),
-    );
+	// Identical slicing to sync.ts:724-736.
+	const serverTrackedEntities = instances.map(flattenTrackedEntity);
+	const serverEvents = instances.flatMap(({ enrollments }) =>
+		(enrollments ?? []).flatMap(({ events }) =>
+			(events ?? [])
+				.filter((event) => event.occurredAt)
+				.map(flattenEvent),
+		),
+	);
+	const serverEnrollments = instances.flatMap(({ enrollments }) =>
+		(enrollments ?? []).map(flattenEnrollment),
+	);
 
-    const mergedTrackedEntities = await mergeBulkTrackedEntities(
-        serverTrackedEntities,
-        getLocal.getTrackedEntity,
-    );
-    const mergedEnrollments = await mergeBulkEnrollments(
-        serverEnrollments,
-        getLocal.getEnrollment,
-    );
-    const mergedEvents = await mergeBulkEvents(
-        serverEvents,
-        getLocal.getEvent,
-    );
+	const mergedTrackedEntities = await mergeBulkTrackedEntities(
+		serverTrackedEntities,
+		getLocal.getTrackedEntity,
+	);
+	const mergedEnrollments = await mergeBulkEnrollments(
+		serverEnrollments,
+		getLocal.getEnrollment,
+	);
+	const mergedEvents = await mergeBulkEvents(
+		serverEvents,
+		getLocal.getEvent,
+	);
 
-    // Order matters: enrollments/events reference tracked_entities/
-    // enrollments via FK on the SQLite backend, so parents must be written
-    // first (Dexie's flat rows have no such constraint, but the same order
-    // is harmless and keeps behavior identical across backends).
-    await collections.trackedEntities.utils.bulkInsertLocally(
-        mergedTrackedEntities,
-        { source: "server" },
-    );
-    await collections.enrollments.utils.bulkInsertLocally(mergedEnrollments, {
-        source: "server",
-    });
-    await collections.events.utils.bulkInsertLocally(mergedEvents, {
-        source: "server",
-    });
+	// Order matters: enrollments/events reference tracked_entities/
+	// enrollments via FK on the SQLite backend, so parents must be written
+	// first (Dexie's flat rows have no such constraint, but the same order
+	// is harmless and keeps behavior identical across backends).
+	await collections.trackedEntities.utils.bulkInsertLocally(
+		mergedTrackedEntities,
+		{ source: "server" },
+	);
+	await collections.enrollments.utils.bulkInsertLocally(mergedEnrollments, {
+		source: "server",
+	});
+	await collections.events.utils.bulkInsertLocally(mergedEvents, {
+		source: "server",
+	});
 }

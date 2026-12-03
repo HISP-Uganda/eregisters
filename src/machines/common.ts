@@ -4,7 +4,8 @@ import { assertEvent } from "xstate";
 import type { MedicineUnitRuntime } from "@/medicine-units/autofill";
 
 export type FormEvent =
-    | { type: "FIELD_CHANGED"; formData: Record<string, any>; changedFieldId?: string; medicineUnit?: MedicineUnitRuntime }
+    | { type: "FIELD_CHANGED"; formData: Record<string, any>; changedFieldId?: string; medicineUnit?: MedicineUnitRuntime; autoFillDateIds?: readonly string[] }
+    | { type: "SET_AUTO_FILL_DATE_IDS"; fieldIds: readonly string[] }
     | { type: "EXECUTE_RULES" }
     | { type: "RULES_COMPLETE"; result: ProgramRuleResult }
     | { type: "PERSIST_COMPLETE" }

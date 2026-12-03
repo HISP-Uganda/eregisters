@@ -8,6 +8,74 @@ import type { MedicineUnitRuntime } from "@/medicine-units/autofill";
 
 vi.mock("@/db/collections", () => ({ getEventsCollection: vi.fn() }));
 
+describe("occurredAt date auto-fill in the event form", () => {
+    function startForm(initial: Record<string, unknown>, rules: unknown[] = [], variables: unknown[] = []) {
+        const values = { ...initial };
+        const saves: Record<string, unknown>[] = [];
+        const form = {
+            setFieldsValue: (updates: Record<string, unknown>) => Object.assign(values, updates),
+            getFieldsValue: () => ({ ...values }),
+            getFieldValue: (key: string) => values[key],
+        } as unknown as FormInstance;
+        const machine = eventFormMachine.provide({
+            actors: { persist: fromPromise(async ({ input }: { input: { event: FlattenedEvent; formData: Record<string, any> } }) => { saves.push({ ...input.formData }); }) },
+        });
+        const actor = createActor(machine, { input: {
+            event: { event: "e", dataValues: initial }, program: "p", programStage: "s",
+            programRules: rules, programRuleVariables: variables, enrollment: {}, trackedEntity: { attributes: {} },
+            validDataElements: new Set(["date", "hide"]), allEnrollmentEvents: [], form,
+        } as unknown as InputFrom<typeof machine> }).start();
+        return { actor, values, saves, form };
+    }
+
+    it("fills a blank date on opening and persists it", async () => {
+        const { actor, values, saves } = startForm({ occurredAt: "2026-06-10", date: "" });
+        try {
+            actor.send({ type: "FIELD_CHANGED", formData: {}, autoFillDateIds: ["date"] });
+            await waitFor(actor, (snapshot) => snapshot.matches("editing"));
+            expect(values.date).toBe("2026-06-10");
+            expect(saves.at(-1)?.date).toBe("2026-06-10");
+        } finally { actor.stop(); }
+    });
+
+    it("fills after the event date is set but preserves a clinician's date", async () => {
+        const { actor, values, form } = startForm({ date: "" });
+        try {
+            form.setFieldsValue({ occurredAt: "2026-06-10" });
+            actor.send({ type: "FIELD_CHANGED", changedFieldId: "occurredAt", formData: { occurredAt: "2026-06-10" }, autoFillDateIds: ["date"] });
+            await waitFor(actor, (snapshot) => snapshot.matches("editing"));
+            expect(values.date).toBe("2026-06-10");
+            form.setFieldsValue({ date: "2026-06-09", occurredAt: "2026-06-11" });
+            actor.send({ type: "FIELD_CHANGED", changedFieldId: "occurredAt", formData: { date: "2026-06-09", occurredAt: "2026-06-11" }, autoFillDateIds: ["date"] });
+            await waitFor(actor, (snapshot) => snapshot.matches("editing"));
+            expect(values.date).toBe("2026-06-09");
+        } finally { actor.stop(); }
+    });
+
+    it("fills a configured blank date when a program rule unhides it", async () => {
+        const rules = [{ id: "hide-date", condition: "d2:hasValue(V{hide})", program: { id: "p" }, programRuleActions: [
+            { programRuleActionType: "HIDEFIELD", dataElement: { id: "date" } },
+        ] }];
+        const variables = [{ name: "hide", programRuleVariableSourceType: "DATAELEMENT_CURRENT_EVENT", dataElement: { id: "hide" } }];
+        const { actor, values, saves, form } = startForm({ occurredAt: "2026-06-10", hide: "yes", date: "", otherDate: "" }, rules, variables);
+        try {
+            expect(actor.getSnapshot().context.ruleResult.hiddenFields).toContain("date");
+            actor.send({ type: "SET_AUTO_FILL_DATE_IDS", fieldIds: ["date", "otherDate"] });
+            actor.send({ type: "FIELD_CHANGED", formData: {}, autoFillDateIds: ["otherDate"] });
+            await waitFor(actor, (snapshot) => snapshot.matches("editing"));
+            expect(values.date).toBeUndefined();
+            expect(values.otherDate).toBe("2026-06-10");
+            expect(actor.getSnapshot().context.autoFillDateIds).toContain("date");
+            form.setFieldsValue({ hide: undefined });
+            actor.send({ type: "FIELD_CHANGED", changedFieldId: "hide", formData: { hide: undefined } });
+            await waitFor(actor, (snapshot) => snapshot.matches("editing"));
+            expect(actor.getSnapshot().context.ruleResult.hiddenFields).not.toContain("date");
+            expect(values.date).toBe("2026-06-10");
+            expect(saves.at(-1)?.date).toBe("2026-06-10");
+        } finally { actor.stop(); }
+    });
+});
+
 describe("event date rules during persistence", () => {
     it.each([
         [undefined, "2026-01-02"],

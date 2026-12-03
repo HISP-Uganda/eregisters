@@ -98,7 +98,7 @@ export default function Relation({
 				},
 			}}
 		>
-			<BasicForm form={form} section={section} />
+			<BasicForm form={form} section={section} visitDate={childEvent.dataValues?.occurredAt ?? childEvent.occurredAt} />
 		</EventContext.Provider>
 	);
 }

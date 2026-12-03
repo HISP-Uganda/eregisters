@@ -84,7 +84,7 @@ export function StageEventModal({
 								preserve={false}
 								initialValues={captureEvent?.dataValues}
 							>
-								<ProgramStageForm form={form} programStage={programStage} />
+								<ProgramStageForm form={form} programStage={programStage} referenceDate={captureEvent?.dataValues.occurredAt ?? captureEvent?.occurredAt} />
 							</Form>
 						</EventRuleAwareForm>
 					</EventContext.Provider>

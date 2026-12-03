@@ -7,53 +7,53 @@
  */
 
 export const UPDATE_TIMING = {
-    /** How often an open app checks for a new build / admin broadcast. */
-    checkIntervalMs: 15 * 60_000,
-    /** Shortest notice before reloading, even with nothing to lose. */
-    minNoticeMs: 30_000,
-    /** How long unsaved work or a running sync can hold the update back. */
-    graceMs: 10 * 60_000,
-    /** One extra wait for unsaved work still open when the grace ends. */
-    unsavedExtensionMs: 5 * 60_000,
-    /** How long past the grace period a running sync is waited for. */
-    syncWaitMs: 5 * 60_000,
+	/** How often an open app checks for a new build / admin broadcast. */
+	checkIntervalMs: 15 * 60_000,
+	/** Shortest notice before reloading, even with nothing to lose. */
+	minNoticeMs: 30_000,
+	/** How long unsaved work or a running sync can hold the update back. */
+	graceMs: 10 * 60_000,
+	/** One extra wait for unsaved work still open when the grace ends. */
+	unsavedExtensionMs: 5 * 60_000,
+	/** How long past the grace period a running sync is waited for. */
+	syncWaitMs: 5 * 60_000,
 } as const;
 
 export type UpdatePhase =
-    /** Counting down; the app is still usable. */
-    | "notice"
-    /** Grace over, unsaved work gets its one extension. */
-    | "extended"
-    /** Grace over, waiting for a running sync to finish. */
-    | "waiting-for-sync"
-    /** Reload now. */
-    | "apply";
+	/** Counting down; the app is still usable. */
+	| "notice"
+	/** Grace over, unsaved work gets its one extension. */
+	| "extended"
+	/** Grace over, waiting for a running sync to finish. */
+	| "waiting-for-sync"
+	/** Reload now. */
+	| "apply";
 
-export interface UpdateInputs {
-    now: number;
-    /** When the update was first noticed (shared by every tab). */
-    detectedAt: number;
-    /** Any open tab holds unsaved work. */
-    unsavedAnywhere: boolean;
-    /** Any open tab is running a sync. */
-    syncingAnywhere: boolean;
+interface UpdateInputs {
+	now: number;
+	/** When the update was first noticed (shared by every tab). */
+	detectedAt: number;
+	/** Any open tab holds unsaved work. */
+	unsavedAnywhere: boolean;
+	/** Any open tab is running a sync. */
+	syncingAnywhere: boolean;
 }
 
 export function updatePhase(input: UpdateInputs): UpdatePhase {
-    const { now, detectedAt, unsavedAnywhere, syncingAnywhere } = input;
-    const t = UPDATE_TIMING;
-    const graceEnd = detectedAt + t.graceMs;
+	const { now, detectedAt, unsavedAnywhere, syncingAnywhere } = input;
+	const t = UPDATE_TIMING;
+	const graceEnd = detectedAt + t.graceMs;
 
-    if (now < detectedAt + t.minNoticeMs) return "notice";
-    if (!unsavedAnywhere && !syncingAnywhere) return "apply";
-    if (now < graceEnd) return "notice";
-    if (unsavedAnywhere && now < graceEnd + t.unsavedExtensionMs) {
-        return "extended";
-    }
-    if (syncingAnywhere && now < graceEnd + t.syncWaitMs) {
-        return "waiting-for-sync";
-    }
-    return "apply";
+	if (now < detectedAt + t.minNoticeMs) return "notice";
+	if (!unsavedAnywhere && !syncingAnywhere) return "apply";
+	if (now < graceEnd) return "notice";
+	if (unsavedAnywhere && now < graceEnd + t.unsavedExtensionMs) {
+		return "extended";
+	}
+	if (syncingAnywhere && now < graceEnd + t.syncWaitMs) {
+		return "waiting-for-sync";
+	}
+	return "apply";
 }
 
 /**
@@ -62,16 +62,16 @@ export function updatePhase(input: UpdateInputs): UpdatePhase {
  * it.
  */
 export function updateDeadline(input: UpdateInputs): number {
-    const { detectedAt, unsavedAnywhere, syncingAnywhere } = input;
-    const t = UPDATE_TIMING;
-    const graceEnd = detectedAt + t.graceMs;
-    if (!unsavedAnywhere && !syncingAnywhere) {
-        return detectedAt + t.minNoticeMs;
-    }
-    const phase = updatePhase(input);
-    if (phase === "extended") return graceEnd + t.unsavedExtensionMs;
-    if (phase === "waiting-for-sync") return graceEnd + t.syncWaitMs;
-    return graceEnd;
+	const { detectedAt, unsavedAnywhere, syncingAnywhere } = input;
+	const t = UPDATE_TIMING;
+	const graceEnd = detectedAt + t.graceMs;
+	if (!unsavedAnywhere && !syncingAnywhere) {
+		return detectedAt + t.minNoticeMs;
+	}
+	const phase = updatePhase(input);
+	if (phase === "extended") return graceEnd + t.unsavedExtensionMs;
+	if (phase === "waiting-for-sync") return graceEnd + t.syncWaitMs;
+	return graceEnd;
 }
 
 /**
@@ -79,5 +79,5 @@ export function updateDeadline(input: UpdateInputs): number {
  * the reload waits ("What does a reload do to a push or pull…", Q2).
  */
 export function syncsBlocked(now: number, detectedAt: number | undefined): boolean {
-    return detectedAt !== undefined && now >= detectedAt + UPDATE_TIMING.graceMs;
+	return detectedAt !== undefined && now >= detectedAt + UPDATE_TIMING.graceMs;
 }

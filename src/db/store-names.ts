@@ -21,21 +21,21 @@
 let storeKey: string | null = null;
 
 export function setStoreKey(key: string | null): void {
-    storeKey = key;
+	storeKey = key;
 }
 
 export function getStoreKey(): string | null {
-    return storeKey;
+	return storeKey;
 }
 
 /** A store (database file / IndexedDB database) name for the active key. */
 export function storeName(base: string): string {
-    return storeKey === null ? base : `${base}-${storeKey}`;
+	return storeKey === null ? base : `${base}-${storeKey}`;
 }
 
 /** A localStorage key for a per-store flag, for the active key. */
 export function storeFlagKey(base: string): string {
-    return storeName(base);
+	return storeName(base);
 }
 
 /** The org unit the page last booted for — lets storage open before `me`. */
@@ -45,24 +45,24 @@ export const SLOT_ZERO_OWNER_KEY = "eregisters.slotZeroOwner";
 
 /** Slot 0 for its owner — or for anyone while it has none — else the org unit. */
 export function storeKeyFor(
-    orgUnit: string,
-    slotZeroOwner: string | null,
+	orgUnit: string,
+	slotZeroOwner: string | null,
 ): string | null {
-    return slotZeroOwner === null || slotZeroOwner === orgUnit ? null : orgUnit;
+	return slotZeroOwner === null || slotZeroOwner === orgUnit ? null : orgUnit;
 }
 
 /** The org unit in a `pullScopeKey` (`"<program>:<orgUnit>"`). */
 export function orgUnitOfPullScope(pullScope: string | undefined): string | undefined {
-    if (!pullScope) return undefined;
-    const i = pullScope.lastIndexOf(":");
-    return i >= 0 ? pullScope.slice(i + 1) : undefined;
+	if (!pullScope) return undefined;
+	const i = pullScope.lastIndexOf(":");
+	return i >= 0 ? pullScope.slice(i + 1) : undefined;
 }
 
-export type SlotZeroVerdict =
-    /** This org unit owns slot 0 (already, or claims it now). */
-    | { kind: "mine"; claim: boolean }
-    /** Slot 0 holds another facility's data — record it and use our own store. */
-    | { kind: "other"; owner: string };
+type SlotZeroVerdict =
+	/** This org unit owns slot 0 (already, or claims it now). */
+	| { kind: "mine"; claim: boolean }
+	/** Slot 0 holds another facility's data — record it and use our own store. */
+	| { kind: "other"; owner: string };
 
 /**
  * Decides slot 0's owner once it is open for `orgUnit` with no recorded
@@ -72,14 +72,14 @@ export type SlotZeroVerdict =
  * it — most devices only ever have one.
  */
 export function slotZeroVerdict(input: {
-    orgUnit: string;
-    recordedOwner: string | null;
-    pullScope: string | undefined;
+	orgUnit: string;
+	recordedOwner: string | null;
+	pullScope: string | undefined;
 }): SlotZeroVerdict {
-    if (input.recordedOwner === input.orgUnit) return { kind: "mine", claim: false };
-    const scopeOwner = orgUnitOfPullScope(input.pullScope);
-    if (scopeOwner && scopeOwner !== input.orgUnit) {
-        return { kind: "other", owner: scopeOwner };
-    }
-    return { kind: "mine", claim: true };
+	if (input.recordedOwner === input.orgUnit) return { kind: "mine", claim: false };
+	const scopeOwner = orgUnitOfPullScope(input.pullScope);
+	if (scopeOwner && scopeOwner !== input.orgUnit) {
+		return { kind: "other", owner: scopeOwner };
+	}
+	return { kind: "mine", claim: true };
 }

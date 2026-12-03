@@ -84,7 +84,7 @@ export function InlineEventEditor({
             <Form form={form} layout="vertical" preserve={false} initialValues={captureEvent.dataValues}>
                 {confirmationHolder}
                 <EventRuleAwareForm onRuleResult={setRuleResult}>
-                    <ProgramStageForm form={form} programStage={context.programStage} />
+                    <ProgramStageForm form={form} programStage={context.programStage} referenceDate={captureEvent.dataValues.occurredAt ?? captureEvent.occurredAt} />
                 </EventRuleAwareForm>
                 <Flex gap={8} justify="flex-end" style={{ marginTop: 12 }}>
                     <Button icon={<CloseOutlined />} onClick={handleCancel}>

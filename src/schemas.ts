@@ -724,6 +724,12 @@ export type UIConfig = {
     dataPullPageSize?: number;
     /** DHIS2 user role ids allowed to verify HMIS reports; empty or unset: everyone. */
     verifierRoles?: string[];
+    /** Stage date data element ids whose date limit follows the event's occurredAt. */
+    dateValidationOccurredAtFields?: string[];
+    /** DATE data element ids filled from occurredAt when blank. */
+    dateAutoFillOccurredAtFields?: string[];
+    /** Ordered attribute, main-visit data element, and built-in columns for Visits Today. */
+    visitsTodayColumns?: string[];
 };
 
 export const DEFAULT_DATA_PULL_PAGE_SIZE = 50;

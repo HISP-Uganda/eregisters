@@ -1,11 +1,11 @@
 import { FormInstance } from "antd";
-import dayjs from "dayjs";
 import { filterRuleOptions } from "@/program-rules/option-filter";
 import React from "react";
 import { ProgramRuleResult } from "@/schemas";
 import { buildCurrentDataElements, calculateColSpan } from "@/utils/form-fields";
 import { DataElementField } from "./data-element-field";
 import { useMetadata } from "@/hooks/useMetadata";
+import { isDateDisabled } from "@/utils/date-validation-reference";
 
 interface DataElementRendererProps {
     dataElementId: string;
@@ -16,6 +16,8 @@ interface DataElementRendererProps {
     onFieldChange: (fieldId: string, value: any) => void;
     mode?: "dataElement" | "attribute";
     xl?: number;
+    referenceDate?: unknown;
+    useOccurredAtReference?: boolean;
 }
 export const DataElementRenderer = React.memo(
     ({
@@ -27,6 +29,8 @@ export const DataElementRenderer = React.memo(
         onFieldChange,
         mode = "dataElement",
         xl,
+        referenceDate,
+        useOccurredAtReference = false,
     }: DataElementRendererProps) => {
         const {
             dataElements,
@@ -87,10 +91,7 @@ export const DataElementRenderer = React.memo(
                 lg={calculateColSpan(sectionLength, 12)}
                 xl={xl ?? calculateColSpan(sectionLength, 8)}
                 onFieldChange={onFieldChange}
-                disabledDate={(date) => {
-                    if (allowFutureDate) return date.isBefore(dayjs(), "day");
-                    return date.isAfter(dayjs(), "day");
-                }}
+                disabledDate={(date) => isDateDisabled(date, allowFutureDate, useOccurredAtReference, referenceDate)}
             />
         );
     },

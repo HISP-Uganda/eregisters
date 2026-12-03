@@ -62,7 +62,7 @@ export function visitedOn(
 	return clients.filter((client) => visited.has(client.trackedEntity));
 }
 
-type Visit = { event?: string; trackedEntity: string; occurredAt: string; createdAt?: string; createdAtClient?: string };
+type Visit = { event?: string; trackedEntity: string; occurredAt: string; createdAt?: string; createdAtClient?: string; dataValues?: Record<string, unknown> };
 
 /**
  * Each client's Last Visit: when their most recently created visit was
@@ -100,16 +100,20 @@ export function byLastVisit(clients: FlattenedTrackedEntity[], lastVisits: LastV
 	});
 }
 
-export interface ClientLists {
+interface ClientLists {
 	/** Visits Today is oldest Last Visit first; other lists are newest first. */
 	lists: Record<ClientList, FlattenedTrackedEntity[]>;
 	lastVisits: LastVisits;
 	/** Event to open for each client in Visits Today. */
 	todayVisitEvents: Map<string, string>;
+	/** Data values from that same visit, once full events have loaded. */
+	todayVisitValues: Map<string, Record<string, unknown>>;
 	/** Clients are still loading into memory. */
 	loading: boolean;
 	/** Visits are still loading (they start once clients have). */
 	visitsLoading: boolean;
+	/** Full visit data values are still loading after quick visit summaries. */
+	visitValuesLoading: boolean;
 	/** Card counts, available from the quick visit read before the lists are. */
 	counts: Record<ClientList, number | undefined>;
 }
@@ -173,6 +177,7 @@ export function useClientListsSource(): ClientLists {
 						occurredAt: event.occurredAt,
 						createdAt: event.createdAt,
 						createdAtClient: event.createdAtClient,
+						dataValues: event.dataValues,
 					}))
 				: undefined,
 		[clientsReady],
@@ -184,6 +189,13 @@ export function useClientListsSource(): ClientLists {
 	const today = dayjs().format("YYYY-MM-DD");
 	const lastVisits = useMemo(() => latestVisits(visits), [visits]);
 	const todayVisitEvents = useMemo(() => latestVisitsOn(visits, today), [visits, today]);
+	const todayVisitValues = useMemo(() => {
+		const byEvent = new Map(liveVisits.map((visit) => [visit.event, visit.dataValues]));
+		return new Map([...todayVisitEvents].flatMap(([client, event]) => {
+			const values = byEvent.get(event);
+			return values ? [[client, values] as const] : [];
+		}));
+	}, [liveVisits, todayVisitEvents]);
 	const lists = useMemo(() => {
 		const all = byLastVisit(clients, lastVisits);
 		return {
@@ -202,7 +214,7 @@ export function useClientListsSource(): ClientLists {
 				? new Set(quickVisits.filter((v) => isOnDay(v.occurredAt, today)).map((v) => v.trackedEntity)).size
 				: undefined,
 	};
-	return { lists, lastVisits, todayVisitEvents, loading, visitsLoading, counts };
+	return { lists, lastVisits, todayVisitEvents, todayVisitValues, loading, visitsLoading, visitValuesLoading: !liveReady, counts };
 }
 
 export const ClientListsContext = createContext<ClientLists | null>(null);

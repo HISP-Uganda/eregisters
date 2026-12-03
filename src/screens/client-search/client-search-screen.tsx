@@ -1,13 +1,15 @@
 import { PlusOutlined } from "@ant-design/icons";
 import { Button, Card, Flex, Grid, Spin, Typography } from "antd";
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useMetadata } from "@/hooks/useMetadata";
-import { clientColumns } from "./client-columns";
+import { useUIConfig } from "@/hooks/useUIConfig";
+import { clientColumns, visitsTodayColumns } from "./client-columns";
 import { ClientsTable } from "./clients-table";
 import { NoClientsCard } from "./no-clients-card";
 import { RegisterClientModal, useClientRegistration } from "./register-client";
 import { byLastVisit, CLIENT_LIST_TITLES, type ClientList, useClientLists } from "./client-lists";
 import { ClientSearchTerms, useClientSearch } from "./use-client-search";
+import { filterVisitsTodayClients, resolveVisitsTodayColumns, type VisitsTodayFilters } from "./visits-today-columns";
 
 const EMPTY_LIST_MESSAGES: Record<ClientList, string> = {
     all: "No clients registered at this facility yet.",
@@ -29,6 +31,7 @@ export function ClientSearchScreen({
     onOpenClient: (trackedEntity: string, event?: string) => void;
 }) {
     const metadata = useMetadata();
+    const uiConfig = useUIConfig();
     const searched = useClientSearch(list ? undefined : search);
     const clientLists = useClientLists();
     const searchResults = useMemo(
@@ -37,9 +40,30 @@ export function ClientSearchScreen({
     );
     const clients = list ? clientLists.lists[list] : searchResults;
     const terms = searched.terms;
-    const loading = list === "visitsToday" ? clientLists.visitsLoading : list ? clientLists.loading : searched.loading;
+    const loading = list === "visitsToday"
+        ? clientLists.visitsLoading || (Boolean(uiConfig.visitsTodayColumns?.some((key) => key.startsWith("dataElement:"))) && clientLists.visitValuesLoading)
+        : list ? clientLists.loading : searched.loading;
     const registration = useClientRegistration();
-    const columns = useMemo(() => clientColumns(metadata, clientLists.lastVisits), [metadata, clientLists.lastVisits]);
+    const [visitsTodayFilters, setVisitsTodayFilters] = useState<VisitsTodayFilters>({});
+    useEffect(() => {
+        if (list !== "visitsToday") setVisitsTodayFilters({});
+    }, [list]);
+    const visitsTodayChoices = useMemo(
+        () => resolveVisitsTodayColumns(metadata, uiConfig.visitsTodayColumns),
+        [metadata.program, metadata.trackedEntityAttributes, metadata.dataElements, metadata.optionSets, uiConfig.visitsTodayColumns],
+    );
+    const columns = useMemo(
+        () => list === "visitsToday"
+            ? visitsTodayColumns(visitsTodayChoices, metadata, clientLists.lastVisits, clientLists.todayVisitValues, visitsTodayFilters)
+            : clientColumns(metadata, clientLists.lastVisits),
+        [list, visitsTodayChoices, metadata, clientLists.lastVisits, clientLists.todayVisitValues, visitsTodayFilters],
+    );
+    const displayedClients = useMemo(
+        () => list === "visitsToday"
+            ? filterVisitsTodayClients(clients, visitsTodayChoices, visitsTodayFilters, clientLists.lastVisits, clientLists.todayVisitValues, metadata)
+            : clients,
+        [list, clients, visitsTodayChoices, visitsTodayFilters, clientLists.lastVisits, clientLists.todayVisitValues, metadata],
+    );
     const screens = Grid.useBreakpoint();
     const isMobile = !screens.lg;
     // Desktop: fit under the stats cards so the table body scrolls, not the page.
@@ -76,8 +100,11 @@ export function ClientSearchScreen({
         >
             <Flex gap="small" align="center" justify="space-between" wrap>
                 <Typography.Text strong>
-                    {list ? `${CLIENT_LIST_TITLES[list]}: ${clients.length} clients` : `${clients.length} results matching`}
+                    {list ? `${CLIENT_LIST_TITLES[list]}: ${displayedClients.length}${list === "visitsToday" && displayedClients.length !== clients.length ? ` of ${clients.length}` : ""} clients` : `${clients.length} results matching`}
                 </Typography.Text>
+                {list === "visitsToday" && Object.keys(visitsTodayFilters).length > 0 && (
+                    <Button size="small" onClick={() => setVisitsTodayFilters({})}>Clear filters</Button>
+                )}
                 <Button
                     type="primary"
                     size={isMobile ? "middle" : "large"}
@@ -89,9 +116,11 @@ export function ClientSearchScreen({
                 </Button>
             </Flex>
             <ClientsTable
-                clients={clients}
+                key={list ?? "search"}
+                clients={displayedClients}
                 columns={columns}
                 lastVisits={clientLists.lastVisits}
+                onFiltersChange={list === "visitsToday" ? setVisitsTodayFilters : undefined}
                 onOpenClient={(trackedEntity) => onOpenClient(
                     trackedEntity,
                     list === "visitsToday" ? clientLists.todayVisitEvents.get(trackedEntity) : undefined,

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useMetadata } from "@/hooks/useMetadata";
 import { useModalState } from "@/hooks/useModalState";
 import { useUIConfig } from "@/hooks/useUIConfig";
+import { useDateOccurredAtAutofill } from "@/hooks/useDateOccurredAtAutofill";
 import { EventContext } from "@/machines";
 import {
     FlattenedEnrollment,
@@ -66,6 +67,8 @@ export function MainEventCapture({
     const eventActor = EventContext.useActorRef();
     const ruleResult = EventContext.useSelector((state) => state.context.ruleResult);
     const { services } = useRerunRulesOnInputs(form);
+    const occurredAt = Form.useWatch("occurredAt", { form, preserve: true });
+    useDateOccurredAtAutofill(form, occurredAt ?? mainEvent.dataValues?.occurredAt);
 
     const { openModal: openNewborn } = newborn;
     const createChild = useCallback(async () => {
@@ -98,10 +101,11 @@ export function MainEventCapture({
                 ruleResult,
                 uiConfig,
                 form,
+                referenceDate: occurredAt ?? mainEvent.dataValues?.occurredAt ?? mainEvent.occurredAt,
                 services,
                 onFieldChange,
             }),
-        [ruleResult, services, onFieldChange, program, trackedEntity, mainEvent, enrollment, form, uiConfig.subsections],
+        [ruleResult, services, onFieldChange, program, trackedEntity, mainEvent, enrollment, form, occurredAt, uiConfig],
     );
 
     return (

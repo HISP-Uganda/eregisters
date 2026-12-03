@@ -1,5 +1,6 @@
 import { Table, theme } from "antd";
 import type { ColumnsType, ColumnType } from "antd/es/table";
+import type { FilterValue } from "antd/es/table/interface";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { FlattenedTrackedEntity } from "@/schemas";
 import type { LastVisits } from "./client-lists";
@@ -8,6 +9,7 @@ type Column = ColumnType<FlattenedTrackedEntity>;
 
 const CELL_SLACK = 12; // beyond the cell's side padding: rounding and the fixed column's edge
 const SORTER_WIDTH = 22; // the sort arrows and their gap
+const FILTER_WIDTH = 22; // the filter icon and its gap
 const CANDIDATES = 20; // longest texts by length, measured exactly
 const MIN_WIDTH = 80;
 const FALLBACK_CHAR_WIDTH = 8;
@@ -30,7 +32,7 @@ function textWidth(text: string, font: string) {
 }
 
 /** The fonts a table draws its cells and titles in, and its cells' side padding. */
-export interface TableFonts {
+interface TableFonts {
 	padding: number;
 	body: string;
 	title: string;
@@ -60,7 +62,7 @@ export function fittedWidth(column: Column, rows: FlattenedTrackedEntity[], font
 		if (longest.length > CANDIDATES) longest.pop();
 	}
 	const cells = longest.reduce((widest, text) => Math.max(widest, textWidth(text, fonts.body)), 0);
-	const title = textWidth(String(column.title ?? ""), fonts.title) + SORTER_WIDTH;
+	const title = textWidth(String(column.title ?? ""), fonts.title) + SORTER_WIDTH + (column.filters || column.filterDropdown ? FILTER_WIDTH : 0);
 	return Math.max(MIN_WIDTH, Math.ceil(Math.max(cells, title) + 2 * fonts.padding + CELL_SLACK));
 }
 
@@ -87,11 +89,13 @@ export function ClientsTable({
 	columns,
 	lastVisits,
 	onOpenClient,
+	onFiltersChange,
 }: {
 	clients: FlattenedTrackedEntity[];
 	columns: ColumnsType<FlattenedTrackedEntity>;
 	lastVisits: LastVisits;
 	onOpenClient: (trackedEntity: string) => void;
+	onFiltersChange?: (filters: Record<string, string[]>) => void;
 }) {
 	const { ref, height } = useFillHeight();
 	// Measure in the font the table actually draws with: antd's, not the page's.
@@ -112,7 +116,7 @@ export function ClientsTable({
 				...column,
 				width: column.width ?? fittedWidth(column, clients, fonts),
 				sorter:
-					column.key === "lastVisit"
+					column.key === "lastVisit" || column.key === "system:lastVisit"
 						? (a: FlattenedTrackedEntity, b: FlattenedTrackedEntity) =>
 							(lastVisits.get(a.trackedEntity)?.at ?? -Infinity) -
 							(lastVisits.get(b.trackedEntity)?.at ?? -Infinity)
@@ -124,10 +128,15 @@ export function ClientsTable({
 	const width = sized.reduce((sum, column) => sum + Number(column.width), 0);
 
 	return (
-		<div ref={ref} className="clients-table" style={{ flex: 1, minHeight: 0 }}>
+		<div ref={ref} className={`clients-table${onFiltersChange ? " clients-table-filtered" : ""}`} style={{ flex: 1, minHeight: 0 }}>
 			<style>{`
                 .clients-table .ant-table-row.clients-table-stripe > .ant-table-cell { background: #fafbfc; }
                 .clients-table .ant-table-cell, .clients-table .ant-table-column-title { white-space: nowrap; }
+                .clients-table-filtered .ant-table-column-sorters {
+                    flex-direction: row-reverse;
+                    justify-content: flex-end;
+                    gap: 4px;
+                }
             `}</style>
 			<Table
 				virtual
@@ -135,6 +144,11 @@ export function ClientsTable({
 				dataSource={clients}
 				rowKey="trackedEntity"
 				pagination={false}
+				onChange={onFiltersChange ? (_pagination, filters: Record<string, FilterValue | null>) => {
+					onFiltersChange(Object.fromEntries(Object.entries(filters).flatMap(([key, value]) =>
+						value?.length ? [[key, value.map(String)]] : [],
+					)));
+				} : undefined}
 				scroll={{ x: width, y: height - headerHeight }}
 				// By list position: the virtual body only draws the rows in view, so CSS :nth-child would swap stripes on scroll.
 				rowClassName={(_, index) => (index % 2 === 1 ? "clients-table-stripe" : "")}

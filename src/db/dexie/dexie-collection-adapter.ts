@@ -1,7 +1,7 @@
 import { dexieCollectionOptions } from "tanstack-dexie-db-collection";
 import type {
-    RowWriteOptions,
-    TrackerCollectionUtils,
+	RowWriteOptions,
+	TrackerCollectionUtils,
 } from "@/db/tracker-collection-utils";
 import { storeName } from "@/db/store-names";
 
@@ -40,89 +40,89 @@ import { storeName } from "@/db/store-names";
  * `src/collections/*.ts` convention (`MOHRegister_TrackedEntities`, etc.)
  * exactly.
  */
-export interface DexieCollectionOptions<
-    TRow extends object,
-    TKey extends string | number,
+interface DexieCollectionOptions<
+	TRow extends object,
+	TKey extends string | number,
 > {
-    id: string;
-    dbName: string;
-    tableName: string;
-    getKey: (row: TRow) => TKey;
-    /** Fields a user's edit also sets — see the SQLite adapter's `stampEdit`. */
-    stampEdit?: () => Partial<TRow>;
+	id: string;
+	dbName: string;
+	tableName: string;
+	getKey: (row: TRow) => TKey;
+	/** Fields a user's edit also sets — see the SQLite adapter's `stampEdit`. */
+	stampEdit?: () => Partial<TRow>;
 }
 
 export function dexieTrackerCollectionOptions<
-    TRow extends object,
-    TKey extends string | number,
+	TRow extends object,
+	TKey extends string | number,
 >(options: DexieCollectionOptions<TRow, TKey>) {
-    const { id, dbName, tableName, getKey, stampEdit } = options;
+	const { id, dbName, tableName, getKey, stampEdit } = options;
 
-    const base = dexieCollectionOptions<TRow>({
-        id,
-        // Per-facility store — see store-names.ts.
-        dbName: storeName(dbName),
-        tableName,
-        getKey,
-        awaitPersistence: true,
-        swallowPersistenceErrors: true,
-    });
+	const base = dexieCollectionOptions<TRow>({
+		id,
+		// Per-facility store — see store-names.ts.
+		dbName: storeName(dbName),
+		tableName,
+		getKey,
+		awaitPersistence: true,
+		swallowPersistenceErrors: true,
+	});
 
-    const insertLocally = (
-        row: TRow,
-        _options?: RowWriteOptions,
-    ): Promise<void> => base.utils.insertLocally(row);
+	const insertLocally = (
+		row: TRow,
+		_options?: RowWriteOptions,
+	): Promise<void> => base.utils.insertLocally(row);
 
-    const bulkInsertLocally = (
-        rows: TRow[],
-        _options?: RowWriteOptions,
-    ): Promise<void> => base.utils.bulkInsertLocally(rows);
+	const bulkInsertLocally = (
+		rows: TRow[],
+		_options?: RowWriteOptions,
+	): Promise<void> => base.utils.bulkInsertLocally(rows);
 
-    const updateLocally = async (
-        rows: TRow[],
-        _options?: RowWriteOptions,
-    ): Promise<void> => {
-        for (const row of rows) {
-            await base.utils.updateLocally(getKey(row), row);
-        }
-    };
+	const updateLocally = async (
+		rows: TRow[],
+		_options?: RowWriteOptions,
+	): Promise<void> => {
+		for (const row of rows) {
+			await base.utils.updateLocally(getKey(row), row);
+		}
+	};
 
-    const deleteLocally = async (keys: TKey[]): Promise<void> => {
-        for (const key of keys) {
-            await base.utils.deleteLocally(key);
-        }
-    };
+	const deleteLocally = async (keys: TKey[]): Promise<void> => {
+		for (const key of keys) {
+			await base.utils.deleteLocally(key);
+		}
+	};
 
-    const refresh = async (): Promise<void> => {
-        base.utils.refresh();
-    };
+	const refresh = async (): Promise<void> => {
+		base.utils.refresh();
+	};
 
-    return {
-        ...base,
-        // A user's edit also records who and when (see stampEdit).
-        onUpdate:
-            stampEdit && base.onUpdate
-            ? (params: Parameters<NonNullable<typeof base.onUpdate>>[0]) => {
-                  const stamp = stampEdit();
-                  return base.onUpdate!({
-                      ...params,
-                      transaction: {
-                          ...params.transaction,
-                          mutations: params.transaction.mutations.map((m) => ({
-                              ...m,
-                              changes: { ...m.changes, ...stamp },
-                              modified: { ...m.modified, ...stamp },
-                          })),
-                      },
-                  } as typeof params);
-              }
-            : base.onUpdate,
-        utils: {
-            insertLocally,
-            bulkInsertLocally,
-            updateLocally,
-            deleteLocally,
-            refresh,
-        } satisfies TrackerCollectionUtils<TRow, TKey>,
-    };
+	return {
+		...base,
+		// A user's edit also records who and when (see stampEdit).
+		onUpdate:
+			stampEdit && base.onUpdate
+				? (params: Parameters<NonNullable<typeof base.onUpdate>>[0]) => {
+					const stamp = stampEdit();
+					return base.onUpdate!({
+						...params,
+						transaction: {
+							...params.transaction,
+							mutations: params.transaction.mutations.map((m) => ({
+								...m,
+								changes: { ...m.changes, ...stamp },
+								modified: { ...m.modified, ...stamp },
+							})),
+						},
+					} as typeof params);
+				}
+				: base.onUpdate,
+		utils: {
+			insertLocally,
+			bulkInsertLocally,
+			updateLocally,
+			deleteLocally,
+			refresh,
+		} satisfies TrackerCollectionUtils<TRow, TKey>,
+	};
 }
