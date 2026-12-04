@@ -1,9 +1,9 @@
-import { DatePicker, Flex, Form, Select } from "antd";
+import { DownOutlined, FilterOutlined, PushpinFilled, UpOutlined } from "@ant-design/icons";
+import { Button, ConfigProvider, DatePicker, Form, Select } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import React from "react";
 import PeriodPicker from "@/components/period-picker";
 import type { Program, StagePair } from "@/schemas";
-import { useIsMobile } from "@/hooks/useIsMobile";
 import {
 	currentPeriodId,
 	periodBounds,
@@ -83,6 +83,7 @@ export function AnalyticsFilterBar({
 	filters,
 	onChange,
 	serviceTypeOptions,
+	onExpandedChange,
 }: {
 	program: Program;
 	pairs: StagePair[];
@@ -92,31 +93,71 @@ export function AnalyticsFilterBar({
 	 * uses). The filter field itself only shows when the selected stage
 	 * has configured child stages — see `childStageIdsForSelectedStage`. */
 	serviceTypeOptions: Array<{ code: string; name: string }>;
+	onExpandedChange?: (expanded: boolean) => void;
 }) {
-	const isMobile = useIsMobile();
-	// On mobile every field goes full-width, stacked; on desktop each keeps
-	// its own comfortable minimum width and the row wraps as needed.
-	const fieldStyle = (minWidth: number) =>
-		isMobile ? { width: "100%" } : { minWidth };
+	const fieldsRef = React.useRef<HTMLDivElement>(null);
+	const [hovered, setHovered] = React.useState(false);
+	const [pinned, setPinned] = React.useState(false);
+	const expanded = hovered || pinned;
+	React.useEffect(() => onExpandedChange?.(expanded), [expanded, onExpandedChange]);
+	const selectedStage = program.programStages.find(
+		(stage) => stage.id === filters.selectedStageId,
+	);
+	const periodSummary = filters.startDate && filters.endDate
+		? `${filters.startDate} – ${filters.endDate}`
+		: "Choose period";
+	const extraSelections = [
+		filters.childStageIds.length > 0 && `${filters.childStageIds.length} related stage${filters.childStageIds.length === 1 ? "" : "s"}`,
+		filters.serviceTypes.length > 0 && `${filters.serviceTypes.length} service type${filters.serviceTypes.length === 1 ? "" : "s"}`,
+	].filter(Boolean);
+	const summary = [selectedStage?.name ?? "Choose stage", periodSummary, ...extraSelections].join(" · ");
 	const childStageIdsForSelectedStage = legalChildrenOf(
 		filters.selectedStageId,
 		pairs,
 	);
 
 	return (
-		<Flex
-			gap="middle"
-			wrap
-			vertical={isMobile}
-			align={isMobile ? "stretch" : "center"}
+		<div
+			onMouseEnter={() => setHovered(true)}
+			onMouseLeave={() => setHovered(false)}
+			onKeyDownCapture={(event) => {
+				if (event.key === "Escape") {
+					setPinned(false);
+					setHovered(false);
+				}
+			}}
+			style={{ border: "1px solid #d9d9d9", borderRadius: 8, padding: expanded ? 12 : "4px 8px" }}
 		>
+			<Button
+				type="text"
+				icon={<FilterOutlined />}
+				title={pinned ? "Click to collapse filters" : "Hover to preview filters; click to keep them open"}
+				aria-expanded={expanded}
+				aria-controls="analytics-filter-fields"
+				onClick={() => {
+					setPinned(!pinned);
+					if (pinned) setHovered(false);
+				}}
+				style={{ width: "100%", justifyContent: "flex-start", textAlign: "left", paddingInline: 4 }}
+			>
+				<span style={{ fontWeight: 600 }}>Filters</span>
+				<span style={{ marginLeft: 8, color: "#595959", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0, flex: "1 1 auto" }}>{summary}</span>
+				<span style={{ marginLeft: "auto", flexShrink: 0 }}>{pinned ? <PushpinFilled /> : expanded ? <UpOutlined /> : <DownOutlined />}</span>
+			</Button>
+			<ConfigProvider getPopupContainer={() => fieldsRef.current ?? document.body}>
+			<div
+				ref={fieldsRef}
+				id="analytics-filter-fields"
+				hidden={!expanded}
+				style={{ display: expanded ? "grid" : "none", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 12, paddingTop: 12, position: "relative" }}
+			>
 			<Form.Item
 				label="Program"
 				layout="vertical"
-				style={{ margin: 0, padding: 0 }}
+				style={{ margin: 0, padding: 0, minWidth: 0 }}
 			>
 				<Select
-					style={fieldStyle(260)}
+					style={{ width: "100%" }}
 					value={filters.programId}
 					options={[{ value: program.id, label: program.name }]}
 					onChange={(programId) =>
@@ -127,10 +168,10 @@ export function AnalyticsFilterBar({
 			<Form.Item
 				label="Main Program Stage"
 				layout="vertical"
-				style={{ margin: 0, padding: 0 }}
+				style={{ margin: 0, padding: 0, minWidth: 0 }}
 			>
 				<Select
-					style={fieldStyle(320)}
+					style={{ width: "100%" }}
 					value={filters.selectedStageId || undefined}
 					placeholder="Stage"
 					options={program.programStages.map((stage) => ({
@@ -157,11 +198,11 @@ export function AnalyticsFilterBar({
 				<Form.Item
 					label="Include related stages"
 					layout="vertical"
-					style={{ margin: 0, padding: 0 }}
+					style={{ margin: 0, padding: 0, minWidth: 0 }}
 				>
 					<Select
 						mode="multiple"
-						style={fieldStyle(300)}
+						style={{ width: "100%" }}
 						value={filters.childStageIds}
 						placeholder="Related stages"
 						options={childStageIdsForSelectedStage.map((id) => ({
@@ -180,11 +221,11 @@ export function AnalyticsFilterBar({
 				<Form.Item
 					label="Service Type"
 					layout="vertical"
-					style={{ margin: 0, padding: 0 }}
+					style={{ margin: 0, padding: 0, minWidth: 0 }}
 				>
 					<Select
 						mode="multiple"
-						style={fieldStyle(300)}
+						style={{ width: "100%" }}
 						value={filters.serviceTypes}
 						placeholder="All services"
 						allowClear
@@ -201,10 +242,10 @@ export function AnalyticsFilterBar({
 			<Form.Item
 				label="Period Type"
 				layout="vertical"
-				style={{ margin: 0, padding: 0 }}
+				style={{ margin: 0, padding: 0, minWidth: 0 }}
 			>
 				<Select
-					style={fieldStyle(150)}
+					style={{ width: "100%" }}
 					value={filters.rangeType}
 					options={RANGE_TYPE_OPTIONS}
 					onChange={(rangeType: AnalyticsRangeType) => {
@@ -232,11 +273,11 @@ export function AnalyticsFilterBar({
 			<Form.Item
 				label="Period"
 				layout="vertical"
-				style={{ margin: 0, padding: 0 }}
+				style={{ margin: 0, padding: 0, minWidth: 0 }}
 			>
 				{filters.rangeType === "custom" ? (
 					<RangePicker
-						style={isMobile ? { width: "100%" } : undefined}
+						style={{ width: "100%" }}
 						placeholder={["Start date", "End date"]}
 						value={
 							filters.startDate && filters.endDate
@@ -257,6 +298,7 @@ export function AnalyticsFilterBar({
 					/>
 				) : (
 					<PeriodPicker
+						fullWidth
 						periodType={filters.rangeType as DhisPeriodType}
 						value={filters.periodId}
 						allowFuture
@@ -277,7 +319,9 @@ export function AnalyticsFilterBar({
 					/>
 				)}
 			</Form.Item>
-		</Flex>
+			</div>
+			</ConfigProvider>
+		</div>
 	);
 }
 

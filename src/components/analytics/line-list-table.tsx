@@ -38,6 +38,7 @@ export function LineListTable({
 	rowCount,
 	rowAt,
 	resultGeneration,
+	layoutKey,
 	visibleColumnKeys,
 	optionSets = new Map(),
 	tableState = EMPTY_LINE_LIST_TABLE_STATE,
@@ -52,6 +53,8 @@ export function LineListTable({
 	rowCount?: number;
 	rowAt?: (position: number) => AnalyticsRow | undefined;
 	resultGeneration?: number;
+	/** Changes when space above the table expands or collapses. */
+	layoutKey?: boolean;
 	visibleColumnKeys: string[];
 	optionSets?: OptionSets;
 	/** Controlled column filters/sort — omit to leave the table uncontrolled. */
@@ -65,7 +68,7 @@ export function LineListTable({
 		[columns, visibleColumnKeys],
 	);
 	const { token } = theme.useToken();
-	const { containerRef, scrollY } = useTableScrollHeight();
+	const { containerRef, scrollY } = useTableScrollHeight(160, 16, layoutKey);
 	const tableRef = React.useRef<TableRef>(null);
 	const windowed = rowAt !== undefined && rowCount !== undefined;
 	const count = rowCount ?? 0;

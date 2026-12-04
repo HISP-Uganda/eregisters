@@ -20,7 +20,7 @@ import { useEffect, useRef, useState } from "react";
  * string) to do its row-count math, so this re-measures via
  * ResizeObserver/window resize whenever the layout could have changed.
  */
-export function useTableScrollHeight(minHeight = 160, bottomPadding = 16) {
+export function useTableScrollHeight(minHeight = 160, bottomPadding = 16, layoutKey?: boolean) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const [scrollY, setScrollY] = useState(minHeight);
 
@@ -53,7 +53,7 @@ export function useTableScrollHeight(minHeight = 160, bottomPadding = 16) {
             window.removeEventListener("resize", measure);
             observer.disconnect();
         };
-    }, [minHeight, bottomPadding]);
+    }, [minHeight, bottomPadding, layoutKey]);
 
     return { containerRef, scrollY };
 }

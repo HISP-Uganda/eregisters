@@ -59,6 +59,7 @@ export function AnalyticsScreen({ restored }: { restored: AnalyticsRestoredState
             },
     );
     const [activeTab, setActiveTab] = useState<string>(() => restored?.tab ?? "line-list");
+    const [filtersExpanded, setFiltersExpanded] = useState(false);
     const [tableState, setTableState] = useState<LineListTableState>(
         () => restored?.tableState ?? EMPTY_LINE_LIST_TABLE_STATE,
     );
@@ -148,6 +149,7 @@ export function AnalyticsScreen({ restored }: { restored: AnalyticsRestoredState
                     rowCount={result.count}
                     rowAt={result.getRow}
                     resultGeneration={result.generation}
+                    layoutKey={filtersExpanded}
                     visibleColumnKeys={list.shownColumnKeys}
                     optionSets={optionSets}
                     tableState={tableState}
@@ -178,6 +180,7 @@ export function AnalyticsScreen({ restored }: { restored: AnalyticsRestoredState
                 filters={filters}
                 serviceTypeOptions={serviceTypeOptions}
                 onChange={setFilters}
+                onExpandedChange={setFiltersExpanded}
             />
             <Tabs
                 className="analytics-tabs"
