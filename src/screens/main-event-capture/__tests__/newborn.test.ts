@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
 import type { FlattenedEnrollment, FlattenedTrackedEntity } from "@/schemas";
-import { newbornAttributes, newbornFirstVisit } from "@/screens/main-event-capture/newborn";
+import { childVisit, newbornAttributes, newbornFirstVisit } from "@/screens/main-event-capture/newborn";
 import { showsFollowUpStage } from "@/screens/main-event-capture/visit-tabs";
 
 const mother = {
@@ -65,6 +65,35 @@ describe("newbornFirstVisit", () => {
                 mrKZWf2WMIC: "Child Health Services",
             },
         });
+    });
+});
+
+describe("childVisit", () => {
+    const childEnrollment = {
+        enrollment: "babyEn",
+        trackedEntity: "baby",
+        program: "ueBhWkWll5v",
+        orgUnit: "ou",
+    } as FlattenedEnrollment;
+
+    it("files a postnatal visit under the child's own enrollment and the mother's visit", () => {
+        const visit = childVisit(childEnrollment, "2026-12-15", "Postnatal", "mumVisit");
+        expect(visit).toMatchObject({
+            occurredAt: "2026-12-15",
+            trackedEntity: "baby",
+            enrollment: "babyEn",
+            parentEvent: "mumVisit",
+            dataValues: { occurredAt: "2026-12-15", UuxHHVp5CnF: "Postnatal" },
+        });
+    });
+
+    it("takes an unsaved visit date straight from the form", () => {
+        const visit = childVisit(childEnrollment, dayjs("2026-12-14"), "Postnatal", "mumVisit");
+        expect(visit.dataValues.occurredAt).toBe("2026-12-14");
+    });
+
+    it("refuses without a visit date", () => {
+        expect(() => childVisit(childEnrollment, undefined, "Postnatal", "mumVisit")).toThrow("parent visit date");
     });
 });
 

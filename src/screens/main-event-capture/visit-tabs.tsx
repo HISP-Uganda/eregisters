@@ -55,6 +55,8 @@ type TabContext = {
 	uiConfig: UIConfig;
 	form: FormInstance;
 	referenceDate?: unknown;
+	/** The visit date on the form, which may not be saved yet. */
+	visitDate?: unknown;
 	services: unknown;
 	onFieldChange: (dataElement: string, value: any) => void;
 };
@@ -116,6 +118,7 @@ function sectionTabs(stage: ProgramStage, c: TabContext) {
 								section={section.name}
 								trackedEntity={c.trackedEntity}
 								mainEvent={c.mainEvent}
+								visitDate={c.visitDate}
 							/>
 						)}
 					</Card>

@@ -3,7 +3,7 @@ import { Badge, Flex, Tabs, Typography } from "antd";
 import React, { Key, useEffect, useRef, useState } from "react";
 import { FlattenedEvent, FlattenedTrackedEntity } from "@/schemas";
 import { childParts } from "@/utils/newborn-save-block";
-import { createEmptyEvent } from "@/utils/record-factories";
+import { childVisit, visitDateString } from "@/screens/main-event-capture/newborn";
 import Relation from "./relation";
 import { SyncStatusComp } from "./sync-status-comp";
 
@@ -48,10 +48,13 @@ export default function RelationshipEvent({
     section,
     trackedEntity: tei,
     mainEvent,
+    visitDate,
 }: {
     section: string;
     trackedEntity: FlattenedTrackedEntity;
     mainEvent: FlattenedEvent;
+    /** The visit date on the form, which may not be saved yet. */
+    visitDate?: unknown;
 }) {
     const [activeKey, setActiveKey] = useState<string>("");
     const trackedEntitiesCollection = getTrackedEntitiesCollection();
@@ -79,22 +82,27 @@ export default function RelationshipEvent({
                 ),
             ),
     );
-    const { data: enrollment } = useLiveSuspenseQuery((q) =>
+    // The children's own enrollments: a child's visit is filed under its own
+    // enrollment, not the mother's.
+    const { data: childEnrollments } = useLiveSuspenseQuery((q) =>
         q
             .from({ enrollment: enrollmentsCollection })
-            .where(({ enrollment }) =>
-                eq(enrollment.trackedEntity, tei.trackedEntity),
-            )
-            .findOne(),
+            .where(({ enrollment }) => not(eq(enrollment.syncStatus, "deleted"))),
     );
+    const enrollmentOf = (child: FlattenedTrackedEntity) =>
+        childEnrollments.find(
+            (enrollment) => enrollment.trackedEntity === child.trackedEntity,
+        );
 
-    const occurredAt = mainEvent.dataValues?.occurredAt;
+    // The form's visit date first, so the tabs open before the visit is saved.
+    const occurredAt =
+        visitDateString(visitDate) ?? visitDateString(mainEvent.dataValues?.occurredAt);
     const hasEvent = (child: FlattenedTrackedEntity) =>
         events.some((event) => event.trackedEntity === child.trackedEntity);
-    // A child tab can be opened if it already has an event, or if the main
-    // event has a date so one can be created for it.
+    // A child tab can be opened if it already has an event, or if the visit
+    // has a date and the child an enrollment so one can be created for it.
     const isSelectable = (child: FlattenedTrackedEntity) =>
-        Boolean(occurredAt) || hasEvent(child);
+        hasEvent(child) || (Boolean(occurredAt) && Boolean(enrollmentOf(child)));
 
     // Children whose event is being created, so a re-render (or StrictMode's
     // double effect) doesn't insert a second event for the same child.
@@ -105,27 +113,18 @@ export default function RelationshipEvent({
             ({ trackedEntity }) => trackedEntity === key,
         );
 
-        if (currentChild && !hasEvent(currentChild) && enrollment) {
-            if (!occurredAt) return;
+        const enrollment = currentChild && enrollmentOf(currentChild);
+        if (currentChild && !hasEvent(currentChild)) {
+            if (!occurredAt || !enrollment) return;
             if (pendingRef.current.has(key)) return;
             pendingRef.current.add(key);
             try {
-                const newEvent = createEmptyEvent({
-                    trackedEntity: currentChild.trackedEntity,
-                    program: enrollment.program,
-                    orgUnit: enrollment.orgUnit,
-                    enrollment: enrollment.enrollment,
-                    programStage: "K2nxbE9ubSs",
+                const newEvent = childVisit(
+                    enrollment,
                     occurredAt,
-                    dataValues: {
-                        occurredAt,
-
-                        UuxHHVp5CnF:
-                            section === "Maternity" ? "Newborn" : "Postnatal",
-                        mrKZWf2WMIC: "Child Health Services",
-                    },
-                    parentEvent: mainEvent.event,
-                });
+                    section === "Maternity" ? "Newborn" : "Postnatal",
+                    mainEvent.event,
+                );
                 const tx = eventsCollection.insert(newEvent);
                 await tx.isPersisted.promise;
             } finally {

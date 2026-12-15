@@ -79,13 +79,27 @@ export function newbornFromMother(
 	return { client, enrollment };
 }
 
-/** The child's first visit: a newborn's child-health visit under the mother's. */
-export function newbornFirstVisit(
+/** A visit date as stored on events (YYYY-MM-DD), from a form value or a stored string. */
+export function visitDateString(value: unknown): string | undefined {
+	if (!value) return undefined;
+	if (typeof value === "object" && "format" in (value as object)) {
+		return (value as { format: (f: string) => string }).format("YYYY-MM-DD");
+	}
+	return String(value);
+}
+
+/**
+ * A child's child-health visit under the mother's visit, filed under the
+ * child's own enrollment. `kind` is "Newborn" from Maternity, "Postnatal"
+ * from Postnatal.
+ */
+export function childVisit(
 	enrollment: FlattenedEnrollment,
-	values: Record<string, any>,
+	visitDate: unknown,
+	kind: "Newborn" | "Postnatal",
 	motherVisit: string,
 ): FlattenedEvent {
-	const occurredAt = values["enrolledAt"] || values["occurredAt"];
+	const occurredAt = visitDateString(visitDate);
 	if (!occurredAt) throw new Error("Set the parent visit date before adding a child event.");
 	return createEmptyEvent({
 		trackedEntity: enrollment.trackedEntity,
@@ -96,9 +110,18 @@ export function newbornFirstVisit(
 		occurredAt,
 		dataValues: {
 			occurredAt,
-			UuxHHVp5CnF: "Newborn",
+			UuxHHVp5CnF: kind,
 			mrKZWf2WMIC: "Child Health Services",
 		},
 		parentEvent: motherVisit,
 	});
+}
+
+/** The child's first visit: a newborn's child-health visit under the mother's. */
+export function newbornFirstVisit(
+	enrollment: FlattenedEnrollment,
+	values: Record<string, any>,
+	motherVisit: string,
+): FlattenedEvent {
+	return childVisit(enrollment, values["enrolledAt"] || values["occurredAt"], "Newborn", motherVisit);
 }

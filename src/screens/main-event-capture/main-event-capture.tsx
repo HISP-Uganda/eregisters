@@ -102,6 +102,7 @@ export function MainEventCapture({
                 uiConfig,
                 form,
                 referenceDate: occurredAt ?? mainEvent.dataValues?.occurredAt ?? mainEvent.occurredAt,
+                visitDate: occurredAt,
                 services,
                 onFieldChange,
             }),
