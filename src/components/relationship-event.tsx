@@ -3,7 +3,7 @@ import { Badge, Flex, Tabs, Typography } from "antd";
 import React, { Key, useEffect, useRef, useState } from "react";
 import { FlattenedEvent, FlattenedTrackedEntity } from "@/schemas";
 import { childParts } from "@/utils/newborn-save-block";
-import { childVisit, visitDateString } from "@/screens/main-event-capture/newborn";
+import { childVisit, insertChildVisit, visitDateString } from "@/screens/main-event-capture/newborn";
 import Relation from "./relation";
 import { SyncStatusComp } from "./sync-status-comp";
 
@@ -125,8 +125,8 @@ export default function RelationshipEvent({
                     section === "Maternity" ? "Newborn" : "Postnatal",
                     mainEvent.event,
                 );
-                const tx = eventsCollection.insert(newEvent);
-                await tx.isPersisted.promise;
+                // The newborn popup may have added it since this render.
+                await insertChildVisit(eventsCollection, newEvent);
             } finally {
                 pendingRef.current.delete(key);
             }

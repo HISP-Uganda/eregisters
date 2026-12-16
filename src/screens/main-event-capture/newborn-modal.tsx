@@ -22,7 +22,7 @@ import {
 } from "@/schemas";
 import { cancelDataModal } from "@/utils/record-cascades";
 import { recordTimestamp } from "@/utils/record-factories";
-import { newbornFirstVisit, newbornFromMother } from "./newborn";
+import { insertChildVisit, newbornFirstVisit, newbornFromMother } from "./newborn";
 
 /** Stores a new child and enrollment (from `newbornFromMother`) locally. */
 export async function startNewborn(
@@ -54,8 +54,8 @@ async function saveNewborn(
         draft.attributes = { ...child.attributes, ...values };
         draft.updatedAt = recordTimestamp();
     }).isPersisted.promise;
-    await getEventsCollection().insert(newbornFirstVisit(enrollment, values, motherVisit.event))
-        .isPersisted.promise;
+    // The newborn tab may already have added it once the child was linked above.
+    await insertChildVisit(getEventsCollection(), newbornFirstVisit(enrollment, values, motherVisit.event));
     await commitEnrollmentRuleActions(enrollment, values, ruleResult, "draft");
 }
 

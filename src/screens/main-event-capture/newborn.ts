@@ -125,3 +125,27 @@ export function newbornFirstVisit(
 ): FlattenedEvent {
 	return childVisit(enrollment, values["enrolledAt"] || values["occurredAt"], "Newborn", motherVisit);
 }
+
+/** The events collection, as far as adding a child visit needs it. */
+type ChildVisitEvents = {
+	readonly toArray: FlattenedEvent[];
+	insert: (event: FlattenedEvent) => { isPersisted: { promise: Promise<unknown> } };
+};
+
+/**
+ * Adds a child's visit under the mother's visit unless the child already has
+ * one there. The newborn popup and the newborn tab both add it, each without
+ * waiting for the other, so the check reads the collection (inserts show in it
+ * at once) right before inserting: a second visit would leave the tab editing
+ * one while the save check reads the other.
+ */
+export async function insertChildVisit(events: ChildVisitEvents, visit: FlattenedEvent): Promise<void> {
+	const exists = events.toArray.some(
+		(event) =>
+			event.parentEvent === visit.parentEvent &&
+			event.trackedEntity === visit.trackedEntity &&
+			event.syncStatus !== "deleted",
+	);
+	if (exists) return;
+	await events.insert(visit).isPersisted.promise;
+}

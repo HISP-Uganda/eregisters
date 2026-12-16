@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 import { describe, expect, it } from "vitest";
-import type { FlattenedEnrollment, FlattenedTrackedEntity } from "@/schemas";
-import { childVisit, newbornAttributes, newbornFirstVisit } from "@/screens/main-event-capture/newborn";
+import type { FlattenedEnrollment, FlattenedEvent, FlattenedTrackedEntity } from "@/schemas";
+import { childVisit, insertChildVisit, newbornAttributes, newbornFirstVisit } from "@/screens/main-event-capture/newborn";
 import { showsFollowUpStage } from "@/screens/main-event-capture/visit-tabs";
 
 const mother = {
@@ -94,6 +94,51 @@ describe("childVisit", () => {
 
     it("refuses without a visit date", () => {
         expect(() => childVisit(childEnrollment, undefined, "Postnatal", "mumVisit")).toThrow("parent visit date");
+    });
+});
+
+describe("insertChildVisit", () => {
+    const childEnrollment = {
+        enrollment: "babyEn",
+        trackedEntity: "baby",
+        program: "ueBhWkWll5v",
+        orgUnit: "ou",
+    } as FlattenedEnrollment;
+
+    /** A collection whose inserts show in toArray at once, like an optimistic insert. */
+    const fakeEvents = (rows: FlattenedEvent[] = []) => {
+        const events = {
+            rows,
+            get toArray() { return events.rows; },
+            insert: (event: FlattenedEvent) => {
+                events.rows = [...events.rows, event];
+                return { isPersisted: { promise: Promise.resolve() } };
+            },
+        };
+        return events;
+    };
+
+    it("adds one child visit when the visit tab and the newborn popup both add one", async () => {
+        const events = fakeEvents();
+        // The newborn tab and the newborn popup each add the child's visit, without awaiting the other.
+        await Promise.all([
+            insertChildVisit(events, childVisit(childEnrollment, "2026-12-16", "Newborn", "mumVisit")),
+            insertChildVisit(events, newbornFirstVisit(childEnrollment, { enrolledAt: "2026-12-16" }, "mumVisit")),
+        ]);
+        expect(events.rows).toHaveLength(1);
+    });
+
+    it("adds a visit when the child's only one under this visit was deleted", async () => {
+        const deleted = { ...childVisit(childEnrollment, "2026-12-16", "Newborn", "mumVisit"), syncStatus: "deleted" } as FlattenedEvent;
+        const events = fakeEvents([deleted]);
+        await insertChildVisit(events, childVisit(childEnrollment, "2026-12-16", "Newborn", "mumVisit"));
+        expect(events.rows.filter((e) => e.syncStatus !== "deleted")).toHaveLength(1);
+    });
+
+    it("adds a visit for the child under another visit", async () => {
+        const events = fakeEvents([childVisit(childEnrollment, "2026-12-01", "Postnatal", "olderVisit")]);
+        await insertChildVisit(events, childVisit(childEnrollment, "2026-12-16", "Postnatal", "mumVisit"));
+        expect(events.rows).toHaveLength(2);
     });
 });
 
